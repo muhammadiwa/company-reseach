@@ -47,3 +47,27 @@ class Company(Base):
         onupdate=utc_now,
         server_default=func.current_timestamp(),
     )
+
+
+class AnalysisCache(Base):
+    __tablename__ = "analysis_cache"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    description_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    industry: Mapped[str] = mapped_column(String(255), nullable=False)
+    business_model: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    use_case: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.current_timestamp(),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+        server_default=func.current_timestamp(),
+    )

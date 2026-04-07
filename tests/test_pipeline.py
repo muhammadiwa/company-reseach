@@ -8,12 +8,13 @@ from src.ai.client import LLMClient
 from src.ai.enrichment_service import CompanyAnalysisService
 from src.collectors.company_collector import CompanyCollector
 from src.db.connection import create_db_engine, init_db
-from src.db.repository import CompanyCreate, CompanyRepository
+from src.db.repository import AnalysisCacheRepository, CompanyCreate, CompanyRepository
 
 
 class FakeLLMClient(LLMClient):
     def __init__(self, responses: list[dict[str, object]]) -> None:
         self.responses = responses
+        self.calls = 0
 
     def generate_structured_output(
         self,
@@ -23,6 +24,7 @@ class FakeLLMClient(LLMClient):
         schema_name: str,
         schema: dict[str, object],
     ) -> dict[str, object]:
+        self.calls += 1
         return self.responses.pop(0)
 
 
@@ -147,3 +149,64 @@ def test_failed_analysis_is_saved_without_breaking_record(tmp_path: Path) -> Non
     assert fetched.business_model is None
     assert fetched.summary is None
     assert fetched.use_case is None
+
+
+def test_analysis_cache_prevents_duplicate_ai_calls_and_preserves_data_consistency(tmp_path: Path) -> None:
+    database_path = tmp_path / "pipeline_cache.db"
+    engine = create_db_engine(f"sqlite:///{database_path}")
+    init_db(engine)
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "Developer Tools",
+                "business_model": "B2B SaaS",
+                "summary": "Provides developer tooling for software teams.",
+                "use_case": "Software teams use it to improve engineering workflows.",
+            }
+        ]
+    )
+    description = "Provides developer tooling for software teams and engineering workflows."
+
+    with Session(engine) as session:
+        repository = CompanyRepository(session)
+        cache_repository = AnalysisCacheRepository(session)
+        service = CompanyAnalysisService(client, cache_repository=cache_repository)
+
+        company_one = repository.create(
+            CompanyCreate(
+                company_name="DevTools One",
+                description=description,
+                source_name="Test Source",
+                source_url="https://example.com/devtools-one",
+            )
+        )
+        company_two = repository.create(
+            CompanyCreate(
+                company_name="DevTools Two",
+                description=f"  {description}  ",
+                source_name="Test Source",
+                source_url="https://example.com/devtools-two",
+            )
+        )
+
+        first_result = service.analyze_description(company_one.description)
+        second_result = service.analyze_description(company_two.description)
+
+        assert first_result.analysis is not None
+        assert second_result.analysis is not None
+        repository.update_analysis_success(company_one, first_result.analysis)
+        repository.update_analysis_success(company_two, second_result.analysis)
+
+        stored_companies = repository.list_all()
+        cached_analysis = cache_repository.get_by_description(description)
+
+    assert client.calls == 1
+    assert second_result.cached is True
+    assert cached_analysis is not None
+    assert len(stored_companies) == 2
+    assert all(company.analysis_status == "completed" for company in stored_companies)
+    assert all(company.analysis_error is None for company in stored_companies)
+    assert stored_companies[0].industry == stored_companies[1].industry
+    assert stored_companies[0].business_model == stored_companies[1].business_model
+    assert stored_companies[0].summary == stored_companies[1].summary
+    assert stored_companies[0].use_case == stored_companies[1].use_case

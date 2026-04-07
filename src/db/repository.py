@@ -3,11 +3,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import hashlib
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from src.db.models import Company
+from src.db.models import AnalysisCache, Company
 from src.schemas.enriched_company import EnrichedCompany
 
 
@@ -111,3 +112,45 @@ class CompanyRepository:
 
         statement = statement.order_by(Company.id)
         return self.session.scalars(statement).all()
+
+
+class AnalysisCacheRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    @staticmethod
+    def build_description_hash(description: str) -> str:
+        normalized = description.strip().encode("utf-8")
+        return hashlib.sha256(normalized).hexdigest()
+
+    def get_by_description(self, description: str) -> EnrichedCompany | None:
+        description_hash = self.build_description_hash(description)
+        statement = select(AnalysisCache).where(AnalysisCache.description_hash == description_hash)
+        cached = self.session.scalars(statement).first()
+        if cached is None:
+            return None
+
+        return EnrichedCompany(
+            industry=cached.industry,
+            business_model=cached.business_model,
+            summary=cached.summary,
+            use_case=cached.use_case,
+        )
+
+    def save(self, *, description: str, analysis: EnrichedCompany) -> AnalysisCache:
+        description_hash = self.build_description_hash(description)
+        statement = select(AnalysisCache).where(AnalysisCache.description_hash == description_hash)
+        cached = self.session.scalars(statement).first()
+
+        if cached is None:
+            cached = AnalysisCache(description_hash=description_hash)
+
+        cached.industry = analysis.industry
+        cached.business_model = analysis.business_model
+        cached.summary = analysis.summary
+        cached.use_case = analysis.use_case
+
+        self.session.add(cached)
+        self.session.commit()
+        self.session.refresh(cached)
+        return cached

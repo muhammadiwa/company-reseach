@@ -10,15 +10,16 @@ if str(ROOT) not in sys.path:
 from src.ai.client import OpenAIResponsesClient
 from src.ai.enrichment_service import CompanyAnalysisService
 from src.db.connection import get_session, init_db
-from src.db.repository import CompanyRepository
+from src.db.repository import AnalysisCacheRepository, CompanyRepository
 
 
 def main() -> None:
     init_db()
-    service = CompanyAnalysisService(OpenAIResponsesClient())
 
     with get_session() as session:
         repository = CompanyRepository(session)
+        cache_repository = AnalysisCacheRepository(session)
+        service = CompanyAnalysisService(OpenAIResponsesClient(), cache_repository=cache_repository)
         companies = repository.list_pending_analysis()
 
         for company in companies:

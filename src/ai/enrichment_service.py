@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from src.ai.client import LLMClient
 from src.ai.prompts import ANALYSIS_SCHEMA, ANALYSIS_SCHEMA_NAME, SYSTEM_PROMPT, build_analysis_input
+from src.db.repository import AnalysisCacheRepository
 from src.schemas.enriched_company import EnrichedCompany
 
 
@@ -15,11 +16,17 @@ class AnalysisResult:
     analysis: EnrichedCompany | None
     status: str
     error: str | None = None
+    cached: bool = False
 
 
 class CompanyAnalysisService:
-    def __init__(self, client: LLMClient) -> None:
+    def __init__(
+        self,
+        client: LLMClient,
+        cache_repository: AnalysisCacheRepository | None = None,
+    ) -> None:
         self.client = client
+        self.cache_repository = cache_repository
 
     def analyze_description(self, description: str | None) -> AnalysisResult:
         normalized_description = (description or "").strip()
@@ -37,6 +44,15 @@ class CompanyAnalysisService:
                 error="company description is too short to analyze reliably",
             )
 
+        cached_analysis = self._get_cached_analysis(normalized_description)
+        if cached_analysis is not None:
+            return AnalysisResult(
+                analysis=cached_analysis,
+                status="completed",
+                error=None,
+                cached=True,
+            )
+
         try:
             raw_output = self.client.generate_structured_output(
                 system_prompt=SYSTEM_PROMPT,
@@ -46,6 +62,7 @@ class CompanyAnalysisService:
             )
             normalized_output = self._normalize_output(raw_output)
             analysis = EnrichedCompany.model_validate(normalized_output)
+            self._store_cached_analysis(normalized_description, analysis)
         except (RuntimeError, ValidationError, ValueError) as exc:
             return AnalysisResult(
                 analysis=None,
@@ -54,6 +71,20 @@ class CompanyAnalysisService:
             )
 
         return AnalysisResult(analysis=analysis, status="completed", error=None)
+
+    def _get_cached_analysis(self, normalized_description: str) -> EnrichedCompany | None:
+        if self.cache_repository is None:
+            return None
+        return self.cache_repository.get_by_description(normalized_description)
+
+    def _store_cached_analysis(
+        self,
+        normalized_description: str,
+        analysis: EnrichedCompany,
+    ) -> None:
+        if self.cache_repository is None:
+            return
+        self.cache_repository.save(description=normalized_description, analysis=analysis)
 
     def _normalize_output(self, raw_output: dict[str, object]) -> dict[str, object]:
         normalized = dict(raw_output)

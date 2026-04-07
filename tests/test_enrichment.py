@@ -2,12 +2,17 @@ from __future__ import annotations
 
 import json
 from io import BytesIO
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
+
+from sqlalchemy.orm import Session
 
 from src.ai.client import LLMClient
 from src.ai.client import OpenAIResponsesClient
 from src.ai.enrichment_service import CompanyAnalysisService
+from src.db.connection import create_db_engine, init_db
+from src.db.repository import AnalysisCacheRepository
 
 
 class FakeLLMClient(LLMClient):
@@ -218,6 +223,50 @@ def test_analysis_service_surfaces_model_errors() -> None:
     assert result.status == "failed"
     assert result.analysis is None
     assert result.error == "model refused request"
+
+
+def test_analysis_service_uses_cached_result_for_same_description(tmp_path: Path) -> None:
+    database_path = tmp_path / "analysis_cache.db"
+    engine = create_db_engine(f"sqlite:///{database_path}")
+    init_db(engine)
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "Developer Tools",
+                "business_model": "B2B SaaS",
+                "summary": "Provides developer tooling for software teams.",
+                "use_case": "Software teams use it to improve engineering workflows.",
+            }
+        ]
+    )
+
+    with Session(engine) as session:
+        cache_repository = AnalysisCacheRepository(session)
+        service = CompanyAnalysisService(client, cache_repository=cache_repository)
+        description = "Provides developer tooling for software teams and engineering workflows."
+
+        first_result = service.analyze_description(description)
+        second_result = service.analyze_description(description)
+        cached_analysis = cache_repository.get_by_description(description)
+
+    assert first_result.status == "completed"
+    assert first_result.analysis is not None
+    assert first_result.cached is False
+    assert second_result.status == "completed"
+    assert second_result.analysis is not None
+    assert second_result.cached is True
+    assert len(client.calls) == 1
+    assert cached_analysis is not None
+    assert cached_analysis.model_dump() == first_result.analysis.model_dump()
+
+
+def test_analysis_cache_hash_is_stable_for_trimmed_description() -> None:
+    description = "Provides AI workflow tooling for software teams."
+
+    trimmed_hash = AnalysisCacheRepository.build_description_hash(description)
+    padded_hash = AnalysisCacheRepository.build_description_hash(f"  {description}  ")
+
+    assert trimmed_hash == padded_hash
 
 
 class RetryTestClient(OpenAIResponsesClient):
