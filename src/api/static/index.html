@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Company Research Platform</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">AI Company Intelligence</p>
+          <h1>Explore enriched company profiles with fast search and filtering.</h1>
+          <p class="hero-text">
+            Browse researched companies, inspect industry positioning, and scan
+            concise AI-generated summaries through one clean interface.
+          </p>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-stat">
+            <span class="hero-stat-label">Live dataset</span>
+            <strong id="hero-total">0 companies</strong>
+          </div>
+          <div class="hero-stat">
+            <span class="hero-stat-label">Current view</span>
+            <strong id="hero-page">Page 1</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="content-grid">
+        <section class="toolbar-card">
+          <form id="filters-form" class="toolbar" novalidate>
+            <label class="field search-field">
+              <span>Search</span>
+              <input
+                id="search-input"
+                name="search"
+                type="search"
+                placeholder="Search company name or description"
+              />
+            </label>
+
+            <label class="field">
+              <span>Industry</span>
+              <select id="industry-select" name="industry">
+                <option value="">All industries</option>
+              </select>
+            </label>
+
+            <label class="field limit-field">
+              <span>Per page</span>
+              <select id="limit-select" name="limit">
+                <option value="6">6</option>
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+              </select>
+            </label>
+
+            <div class="toolbar-actions">
+              <button type="submit" class="button button-primary">Apply</button>
+              <button type="button" id="reset-button" class="button button-secondary">Reset</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="results-card">
+          <div class="results-header">
+            <div>
+              <p class="results-label">Results</p>
+              <h2 id="results-title">Company directory</h2>
+            </div>
+            <div class="results-meta">
+              <span id="results-count">0 results</span>
+            </div>
+          </div>
+
+          <div id="loading-state" class="state-block hidden" aria-live="polite">
+            <div class="loader"></div>
+            <p>Loading company data...</p>
+          </div>
+
+          <div id="error-state" class="state-block hidden" aria-live="assertive">
+            <h3>Unable to load companies</h3>
+            <p id="error-message">Please try again.</p>
+          </div>
+
+          <div id="empty-state" class="state-block hidden" aria-live="polite">
+            <h3>No companies found</h3>
+            <p>Try adjusting the search query or selecting a different industry.</p>
+          </div>
+
+          <div id="company-list" class="company-list" aria-live="polite"></div>
+
+          <footer class="pagination">
+            <button id="prev-button" class="button button-secondary" type="button">
+              Previous
+            </button>
+            <div class="pagination-status">
+              <span id="pagination-page">Page 1</span>
+              <span id="pagination-total">0 total</span>
+            </div>
+            <button id="next-button" class="button button-primary" type="button">
+              Next
+            </button>
+          </footer>
+        </section>
+      </main>
+    </div>
+
+    <template id="company-card-template">
+      <article class="company-card">
+        <div class="company-card-top">
+          <div>
+            <p class="company-id"></p>
+            <h3 class="company-name"></h3>
+          </div>
+          <div class="pill-row">
+            <span class="pill industry-pill"></span>
+            <span class="pill model-pill"></span>
+          </div>
+        </div>
+        <p class="company-summary"></p>
+      </article>
+    </template>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
