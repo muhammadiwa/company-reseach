@@ -30,6 +30,55 @@
       </header>
 
       <main class="content-grid">
+        <section class="operations-card">
+          <div class="operations-header">
+            <div>
+              <p class="results-label">Operations</p>
+              <h2>Collect and enrich from the UI</h2>
+            </div>
+            <div class="operations-status-grid">
+              <div class="ops-stat">
+                <span>Total</span>
+                <strong id="ops-total">0</strong>
+              </div>
+              <div class="ops-stat">
+                <span>Completed</span>
+                <strong id="ops-completed">0</strong>
+              </div>
+              <div class="ops-stat">
+                <span>Pending</span>
+                <strong id="ops-pending">0</strong>
+              </div>
+              <div class="ops-stat">
+                <span>Failed</span>
+                <strong id="ops-failed">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="operations-actions">
+            <label class="field collect-limit-field">
+              <span>Collect limit</span>
+              <input
+                id="collect-limit-input"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+                placeholder="10"
+              />
+            </label>
+            <button id="collect-button" class="button button-primary" type="button">
+              Collect Companies
+            </button>
+            <button id="enrich-button" class="button button-secondary" type="button">
+              Run Enrichment
+            </button>
+          </div>
+
+          <div id="operations-message" class="operations-message hidden" aria-live="polite"></div>
+        </section>
+
         <section class="toolbar-card">
           <form id="filters-form" class="toolbar" novalidate>
             <label class="field search-field">

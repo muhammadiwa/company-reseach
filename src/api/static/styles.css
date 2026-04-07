@@ -118,9 +118,85 @@ body {
 }
 
 .toolbar-card,
+.operations-card,
 .results-card {
   border-radius: var(--radius-xl);
   padding: 24px;
+}
+
+.operations-card {
+  background: linear-gradient(145deg, rgba(255, 251, 244, 0.94), rgba(255, 244, 236, 0.92));
+  border: 1px solid rgba(212, 106, 74, 0.18);
+  box-shadow: var(--shadow);
+}
+
+.operations-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: start;
+}
+
+.operations-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 2rem);
+}
+
+.operations-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(90px, 1fr));
+  gap: 10px;
+}
+
+.ops-stat {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(31, 45, 47, 0.08);
+  text-align: center;
+}
+
+.ops-stat span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ops-stat strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 1.35rem;
+}
+
+.operations-actions {
+  margin-top: 18px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+
+.collect-limit-field {
+  min-width: 140px;
+}
+
+.operations-message {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(45, 122, 115, 0.1);
+  border: 1px solid rgba(45, 122, 115, 0.16);
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.operations-message.is-error {
+  background: rgba(212, 106, 74, 0.1);
+  border-color: rgba(212, 106, 74, 0.18);
+  color: var(--accent-deep);
 }
 
 .toolbar {
@@ -335,6 +411,15 @@ body {
     grid-template-columns: 1fr;
   }
 
+  .operations-header {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+
+  .operations-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .toolbar-actions {
     justify-content: stretch;
   }
@@ -359,7 +444,8 @@ body {
 
   .company-card-top,
   .pagination,
-  .results-header {
+  .results-header,
+  .operations-actions {
     flex-direction: column;
     align-items: stretch;
   }

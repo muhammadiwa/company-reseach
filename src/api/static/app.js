@@ -28,6 +28,14 @@ const elements = {
   prevButton: document.getElementById("prev-button"),
   nextButton: document.getElementById("next-button"),
   cardTemplate: document.getElementById("company-card-template"),
+  collectButton: document.getElementById("collect-button"),
+  enrichButton: document.getElementById("enrich-button"),
+  operationsMessage: document.getElementById("operations-message"),
+  opsTotal: document.getElementById("ops-total"),
+  opsCompleted: document.getElementById("ops-completed"),
+  opsPending: document.getElementById("ops-pending"),
+  opsFailed: document.getElementById("ops-failed"),
+  collectLimitInput: document.getElementById("collect-limit-input"),
 };
 
 async function fetchCompanies() {
@@ -65,6 +73,75 @@ async function fetchCompanies() {
   } finally {
     setLoading(false);
   }
+}
+
+async function fetchOperationsStatus() {
+  try {
+    const response = await fetch("/operations/status");
+    const payload = await response.json();
+
+    if (!response.ok || !payload.success) {
+      throw new Error(payload?.error?.detail || payload?.message || "Unable to fetch status.");
+    }
+
+    elements.opsTotal.textContent = payload.data.total_companies;
+    elements.opsCompleted.textContent = payload.data.completed;
+    elements.opsPending.textContent = payload.data.pending;
+    elements.opsFailed.textContent = payload.data.failed;
+  } catch {
+    elements.opsTotal.textContent = "—";
+    elements.opsCompleted.textContent = "—";
+    elements.opsPending.textContent = "—";
+    elements.opsFailed.textContent = "—";
+  }
+}
+
+async function runOperation(endpoint, button, successFormatter, body) {
+  setOperationsMessage("", false, true);
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = "Working...";
+
+  try {
+    const options = { method: "POST" };
+    if (body !== undefined) {
+      options.headers = { "Content-Type": "application/json" };
+      options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(endpoint, options);
+    const payload = await response.json();
+
+    if (!response.ok || !payload.success) {
+      throw new Error(payload?.error?.detail || payload?.message || "Operation failed.");
+    }
+
+    setOperationsMessage(successFormatter(payload.data), false, false);
+    await Promise.all([fetchCompanies(), fetchOperationsStatus()]);
+  } catch (error) {
+    setOperationsMessage(
+      error instanceof Error ? error.message : "Operation failed.",
+      true,
+      false
+    );
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+}
+
+function readCollectLimit() {
+  const raw = elements.collectLimitInput.value.trim();
+  if (!raw) {
+    return null;
+  }
+
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new Error("Collect limit must be a positive integer.");
+  }
+
+  return parsed;
 }
 
 function renderCompanies(companies) {
@@ -169,6 +246,12 @@ function resetFilters() {
   elements.limitSelect.value = "10";
 }
 
+function setOperationsMessage(message, isError, isHidden) {
+  elements.operationsMessage.textContent = message;
+  elements.operationsMessage.classList.toggle("hidden", isHidden);
+  elements.operationsMessage.classList.toggle("is-error", isError);
+}
+
 elements.form.addEventListener("submit", (event) => {
   event.preventDefault();
   state.search = elements.searchInput.value.trim();
@@ -199,4 +282,30 @@ elements.nextButton.addEventListener("click", () => {
   fetchCompanies();
 });
 
-fetchCompanies();
+elements.collectButton.addEventListener("click", () => {
+  try {
+    const limit = readCollectLimit();
+    runOperation(
+      "/operations/collect",
+      elements.collectButton,
+      (data) => {
+        return `Collection finished: ${data.inserted} inserted, ${data.skipped} skipped from ${data.collected} collected records.`;
+      },
+      limit === null ? undefined : { limit }
+    );
+  } catch (error) {
+    setOperationsMessage(
+      error instanceof Error ? error.message : "Invalid collect limit.",
+      true,
+      false
+    );
+  }
+});
+
+elements.enrichButton.addEventListener("click", () => {
+  runOperation("/operations/enrich", elements.enrichButton, (data) => {
+    return `Enrichment finished: ${data.completed} completed, ${data.failed} failed out of ${data.processed} processed companies.`;
+  });
+});
+
+Promise.all([fetchCompanies(), fetchOperationsStatus()]);

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ApiError(BaseModel):
@@ -72,3 +72,44 @@ class CompanyDetailResponse(BaseModel):
     success: bool
     message: str
     data: CompanyDetail
+
+
+class CollectionOperationData(BaseModel):
+    collected: int
+    inserted: int
+    skipped: int
+
+
+class CollectionOperationRequest(BaseModel):
+    limit: int | None = Field(default=None, ge=1, le=50)
+
+
+class CollectionOperationResponse(BaseModel):
+    success: bool
+    message: str
+    data: CollectionOperationData
+
+
+class EnrichmentOperationData(BaseModel):
+    processed: int
+    completed: int
+    failed: int
+
+
+class EnrichmentOperationResponse(BaseModel):
+    success: bool
+    message: str
+    data: EnrichmentOperationData
+
+
+class OperationsStatusData(BaseModel):
+    total_companies: int
+    completed: int
+    pending: int
+    failed: int
+
+
+class OperationsStatusResponse(BaseModel):
+    success: bool
+    message: str
+    data: OperationsStatusData

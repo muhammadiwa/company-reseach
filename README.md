@@ -40,6 +40,7 @@ Each record also keeps operational metadata such as:
 - Database-backed caching for repeated analysis inputs
 - SQLite persistence
 - REST API for list and detail access
+- Operational API for collection, enrichment, and system status
 - Filtering, search, and pagination on company list responses
 - Retry handling for transient AI request failures
 - Stable API fallback behavior for incomplete analysis records
@@ -83,6 +84,7 @@ Responsible for exposing stored company data through a read-only HTTP interface.
 Main files:
 - `src/api/app.py`
 - `src/api/routes/companies.py`
+- `src/api/routes/operations.py`
 - `src/api/schemas.py`
 - `src/services/company_service.py`
 
@@ -166,7 +168,8 @@ Additional implementation notes are documented in:
 |   |   |-- app.py
 |   |   |-- schemas.py
 |   |   `-- routes/
-|   |       `-- companies.py
+|   |       |-- companies.py
+|   |       `-- operations.py
 |   |-- collectors/
 |   |   `-- company_collector.py
 |   |-- db/
@@ -178,12 +181,15 @@ Additional implementation notes are documented in:
 |   |   |-- collected_company.py
 |   |   `-- enriched_company.py
 |   `-- services/
-|       `-- company_service.py
+|       |-- collection_service.py
+|       |-- company_service.py
+|       `-- enrichment_run_service.py
 `-- tests/
     |-- test_api.py
     |-- test_collection.py
     |-- test_enrichment.py
     |-- test_health.py
+    |-- test_operations_api.py
     |-- test_pipeline.py
     `-- test_repository.py
 ```
@@ -330,6 +336,67 @@ Example response:
 }
 ```
 
+### `POST /operations/collect`
+
+Runs the collection workflow and stores newly discovered companies.
+
+Request body is optional. Supported field:
+- `limit`
+  - overrides how many collected records are processed for that run
+  - minimum `1`
+  - maximum `50`
+
+Example response:
+
+```json
+{
+  "success": true,
+  "message": "Collection completed successfully.",
+  "data": {
+    "collected": 10,
+    "inserted": 4,
+    "skipped": 6
+  }
+}
+```
+
+### `POST /operations/enrich`
+
+Runs AI enrichment for companies that are currently pending or failed.
+
+Example response:
+
+```json
+{
+  "success": true,
+  "message": "Enrichment completed successfully.",
+  "data": {
+    "processed": 8,
+    "completed": 7,
+    "failed": 1
+  }
+}
+```
+
+### `GET /operations/status`
+
+Returns a summary of the current dataset and analysis states.
+
+Example response:
+
+```json
+{
+  "success": true,
+  "message": "Operations status retrieved successfully.",
+  "data": {
+    "total_companies": 12,
+    "completed": 9,
+    "pending": 2,
+    "failed": 1
+  }
+}
+```
+
 ## Error Handling
 
 ### Company not found
@@ -396,6 +463,7 @@ The system includes:
 - record-level failure persistence
 - API fallback behavior for incomplete analysis records
 - filter-aware pagination metadata on `/companies`
+- operational endpoints for collection, enrichment, and status reporting
 
 ## Testing
 
@@ -415,12 +483,13 @@ Coverage includes:
 - API success cases
 - API error cases
 - API pagination, filtering, and search behavior
+- operational API behavior
 - collect -> analyze -> save pipeline validation
 
 Latest validated result:
 
 ```text
-40 passed
+44 passed
 ```
 
 ## Design Decisions
@@ -472,7 +541,27 @@ In practice, the workflow covered:
 - output validation and normalization
 - persistence integration
 - API implementation
+- operational API extraction from script logic
+- static frontend implementation for browsing and running operations
 - end-to-end verification
+
+## Frontend
+
+The application includes a static frontend served directly by FastAPI at `/`.
+
+The UI provides:
+- search input
+- industry filter
+- page-size selector
+- paginated company list
+- loading, error, and empty states
+- operations panel for:
+  - setting a custom collect limit
+  - running collection
+  - running enrichment
+  - viewing current dataset status
+
+This keeps deployment simple by avoiding a separate frontend runtime while still exposing an interactive interface for the workflow.
 
 ## Notes
 

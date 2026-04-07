@@ -23,12 +23,13 @@ The automated test suite covers:
 - API success cases
 - API error cases
 - API filtering, search, and pagination behavior
+- operational API responses
 - collect -> analyze -> save pipeline validation
 
 Latest result:
 
 ```text
-40 passed
+44 passed
 ```
 
 ## Manual And Smoke Verification
@@ -62,10 +63,20 @@ The following runtime checks were performed during development:
 - verified `GET /companies` supports `industry`, `search`, `page`, and `limit`
 - verified total counts are computed after filtering/search and before pagination slicing
 - verified `GET /companies/{id}` returns the expected detail response
+- verified `POST /operations/collect` returns collection summary counts
+- verified `POST /operations/collect` accepts an optional custom `limit`
+- verified `POST /operations/enrich` returns enrichment summary counts
+- verified `GET /operations/status` returns current totals by analysis state
 - verified `404` for missing company id
 - verified `422` for invalid path parameter type
 - verified `422` for invalid pagination input
 - verified fallback values for incomplete analysis records
+
+### Frontend
+
+- verified `GET /` serves the static frontend successfully
+- verified the frontend can use the paginated `/companies` response format
+- verified the operations panel can rely on the `/operations/status` response shape
 
 ## Submission Readiness
 
