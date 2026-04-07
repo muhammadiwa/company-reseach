@@ -50,6 +50,10 @@ class CompanyRepository:
         self.session.refresh(company)
         return company
 
+    def get_by_name(self, company_name: str) -> Company | None:
+        statement = select(Company).where(Company.company_name == company_name)
+        return self.session.scalars(statement).first()
+
     def get_by_id(self, company_id: int) -> Company | None:
         return self.session.get(Company, company_id)
 

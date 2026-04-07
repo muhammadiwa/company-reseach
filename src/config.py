@@ -7,9 +7,17 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Settings:
     database_url: str = "sqlite:///./company_research.db"
+    company_source_url: str = "https://yc-oss.github.io/api/companies/top.json"
+    collection_limit: int = 10
+    log_level: str = "INFO"
 
 
 def get_settings() -> Settings:
     return Settings(
-        database_url=os.getenv("DATABASE_URL", "sqlite:///./company_research.db")
+        database_url=os.getenv("DATABASE_URL", "sqlite:///./company_research.db"),
+        company_source_url=os.getenv(
+            "COMPANY_SOURCE_URL", "https://yc-oss.github.io/api/companies/top.json"
+        ),
+        collection_limit=int(os.getenv("COLLECTION_LIMIT", "10")),
+        log_level=os.getenv("LOG_LEVEL", "INFO"),
     )
