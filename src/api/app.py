@@ -1,7 +1,17 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
+from src.db.connection import init_db
 
-app = FastAPI(title="Company Research API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    init_db()
+    yield
+
+
+app = FastAPI(title="Company Research API", version="0.1.0", lifespan=lifespan)
 
 
 @app.get("/health")

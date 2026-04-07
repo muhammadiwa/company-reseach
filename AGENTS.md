@@ -175,10 +175,17 @@ Minimum expected fields:
 - `company_name`
 - `website`
 - `description`
+- `source_name`
+- `source_url`
 - `industry`
 - `business_model`
 - `summary`
 - `use_case`
+- `analysis_status`
+- `analysis_error`
+- `analyzed_at`
+- `created_at`
+- `updated_at`
 
 ## API Rules
 
