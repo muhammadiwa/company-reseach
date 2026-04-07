@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 
 from pydantic import ValidationError
 
@@ -43,7 +44,8 @@ class CompanyAnalysisService:
                 schema_name=ANALYSIS_SCHEMA_NAME,
                 schema=ANALYSIS_SCHEMA,
             )
-            analysis = EnrichedCompany.model_validate(raw_output)
+            normalized_output = self._normalize_output(raw_output)
+            analysis = EnrichedCompany.model_validate(normalized_output)
         except (RuntimeError, ValidationError, ValueError) as exc:
             return AnalysisResult(
                 analysis=None,
@@ -52,3 +54,59 @@ class CompanyAnalysisService:
             )
 
         return AnalysisResult(analysis=analysis, status="completed", error=None)
+
+    def _normalize_output(self, raw_output: dict[str, object]) -> dict[str, object]:
+        normalized = dict(raw_output)
+        summary = str(normalized.get("summary") or "").strip()
+        business_model = str(normalized.get("business_model") or "").strip()
+
+        normalized["summary"] = self._shorten_sentence(summary, limit=240)
+        normalized["business_model"] = self._normalize_business_model(business_model)
+        return normalized
+
+    def _shorten_sentence(self, value: str, *, limit: int) -> str:
+        compact = re.sub(r"\s+", " ", value).strip()
+        if len(compact) <= limit:
+            return compact
+
+        trimmed = compact[: limit - 1].rstrip()
+        if " " in trimmed:
+            trimmed = trimmed.rsplit(" ", 1)[0]
+        trimmed = trimmed.rstrip(" .,;:!?")
+        return f"{trimmed}."
+
+    def _normalize_business_model(self, value: str) -> str:
+        normalized = re.sub(r"\s+", " ", value).strip()
+        allowed_values = {
+            "B2B",
+            "B2C",
+            "SaaS",
+            "Marketplace",
+            "API",
+            "Enterprise Software",
+            "B2B SaaS",
+            "B2C SaaS",
+            "B2B Marketplace",
+            "B2C Marketplace",
+        }
+        if normalized in allowed_values:
+            return normalized
+
+        fallback_rules = [
+            ("B2B Marketplace", ["b2b", "marketplace"]),
+            ("B2C Marketplace", ["b2c", "marketplace"]),
+            ("B2B SaaS", ["b2b", "saas"]),
+            ("B2C SaaS", ["b2c", "saas"]),
+            ("Enterprise Software", ["enterprise"]),
+            ("Marketplace", ["marketplace"]),
+            ("API", ["api"]),
+            ("SaaS", ["saas"]),
+            ("B2B", ["b2b"]),
+            ("B2C", ["b2c"]),
+        ]
+        lowered = normalized.lower()
+        for canonical, required_terms in fallback_rules:
+            if all(term in lowered for term in required_terms):
+                return canonical
+
+        return normalized

@@ -1,6 +1,21 @@
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, ConfigDict, field_validator
+
+ALLOWED_BUSINESS_MODELS = {
+    "B2B",
+    "B2C",
+    "SaaS",
+    "Marketplace",
+    "API",
+    "Enterprise Software",
+    "B2B SaaS",
+    "B2C SaaS",
+    "B2B Marketplace",
+    "B2C Marketplace",
+}
 
 
 class EnrichedCompany(BaseModel):
@@ -30,6 +45,9 @@ class EnrichedCompany(BaseModel):
     def validate_summary_length(cls, value: str) -> str:
         if len(value) > 240:
             raise ValueError("summary is too long")
+        sentence_count = len(re.findall(r"[.!?](?:\s|$)", value))
+        if sentence_count != 1:
+            raise ValueError("summary must be exactly one sentence")
         return value
 
     @field_validator("use_case")
@@ -37,4 +55,12 @@ class EnrichedCompany(BaseModel):
     def validate_use_case_length(cls, value: str) -> str:
         if len(value) > 240:
             raise ValueError("use_case is too long")
+        return value
+
+    @field_validator("business_model")
+    @classmethod
+    def validate_business_model_category(cls, value: str) -> str:
+        if value not in ALLOWED_BUSINESS_MODELS:
+            allowed_values = ", ".join(sorted(ALLOWED_BUSINESS_MODELS))
+            raise ValueError(f"business_model must be one of: {allowed_values}")
         return value

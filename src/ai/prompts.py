@@ -23,8 +23,8 @@ Return exactly one JSON object matching the schema.
 
 Field guidance:
 - industry: short category such as FinTech, Developer Tools, HealthTech, AI Infrastructure
-- business_model: short category such as B2B SaaS, B2C Marketplace, API, Enterprise Software
-- summary: one sentence, concise and factual
+- business_model: choose exactly one of these values only: B2B, B2C, SaaS, Marketplace, API, Enterprise Software, B2B SaaS, B2C SaaS, B2B Marketplace, B2C Marketplace
+- summary: exactly one short sentence, ideally under 160 characters, concise and factual
 - use_case: one sentence describing the most plausible practical use
 """
 

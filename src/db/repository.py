@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.db.models import Company
+from src.schemas.enriched_company import EnrichedCompany
 
 
 @dataclass
@@ -56,6 +57,34 @@ class CompanyRepository:
 
     def get_by_id(self, company_id: int) -> Company | None:
         return self.session.get(Company, company_id)
+
+    def list_pending_analysis(self, limit: int | None = None) -> Sequence[Company]:
+        statement = select(Company).where(Company.analysis_status != "completed").order_by(Company.id)
+        if limit is not None:
+            statement = statement.limit(limit)
+        return self.session.scalars(statement).all()
+
+    def update_analysis_success(self, company: Company, analysis: EnrichedCompany) -> Company:
+        company.industry = analysis.industry
+        company.business_model = analysis.business_model
+        company.summary = analysis.summary
+        company.use_case = analysis.use_case
+        company.analysis_status = "completed"
+        company.analysis_error = None
+        company.analyzed_at = datetime.now(timezone.utc)
+        self.session.add(company)
+        self.session.commit()
+        self.session.refresh(company)
+        return company
+
+    def update_analysis_failure(self, company: Company, error: str) -> Company:
+        company.analysis_status = "failed"
+        company.analysis_error = error
+        company.analyzed_at = datetime.now(timezone.utc)
+        self.session.add(company)
+        self.session.commit()
+        self.session.refresh(company)
+        return company
 
     def list_all(self) -> Sequence[Company]:
         return self.session.scalars(select(Company).order_by(Company.id)).all()

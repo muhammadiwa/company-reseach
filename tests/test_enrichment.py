@@ -97,7 +97,7 @@ def test_analysis_service_rejects_invalid_model_output() -> None:
         responses=[
             {
                 "industry": "",
-                "business_model": "B2B SaaS",
+                "business_model": "B2B SaaS and Hardware",
                 "summary": "A" * 241,
                 "use_case": "Teams use it to automate work.",
             }
@@ -112,6 +112,94 @@ def test_analysis_service_rejects_invalid_model_output() -> None:
     assert result.status == "failed"
     assert result.analysis is None
     assert result.error is not None
+
+
+def test_analysis_service_rejects_multi_sentence_summary() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "Developer Tools",
+                "business_model": "SaaS",
+                "summary": "Provides coding tools for developers. It also offers collaboration features.",
+                "use_case": "Engineering teams use it to write and review code more efficiently.",
+            }
+        ]
+    )
+    service = CompanyAnalysisService(client)
+
+    result = service.analyze_description(
+        "Provides a cloud coding workspace and review tooling for software teams."
+    )
+
+    assert result.status == "failed"
+    assert result.analysis is None
+    assert result.error is not None
+
+
+def test_analysis_service_shortens_overlong_single_sentence_summary() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "Developer Tools",
+                "business_model": "B2B SaaS",
+                "summary": "Provides developer workflow automation software for engineering teams that need release controls, deployment visibility, approval workflows, audit trails, and operational reporting across large multi-service software environments.",
+                "use_case": "Engineering teams use it to standardize and monitor deployment workflows.",
+            }
+        ]
+    )
+    service = CompanyAnalysisService(client)
+
+    result = service.analyze_description(
+        "Provides workflow automation software for engineering teams managing software releases."
+    )
+
+    assert result.status == "completed"
+    assert result.analysis is not None
+    assert len(result.analysis.summary) <= 240
+
+
+def test_analysis_service_normalizes_business_model_variants() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "3D Visualization",
+                "business_model": "B2B SaaS and Hardware",
+                "summary": "Provides tools to create and share 3D digital twins of physical spaces.",
+                "use_case": "Real estate and construction teams use it for virtual tours and site documentation.",
+            }
+        ]
+    )
+    service = CompanyAnalysisService(client)
+
+    result = service.analyze_description(
+        "Provides hardware and software for creating digital twins of physical spaces."
+    )
+
+    assert result.status == "completed"
+    assert result.analysis is not None
+    assert result.analysis.business_model == "B2B SaaS"
+
+
+def test_analysis_service_normalizes_requirement_adjacent_business_model_labels() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "AI Infrastructure",
+                "business_model": "B2B SaaS and Hardware",
+                "summary": "Provides AI infrastructure software for technical teams.",
+                "use_case": "Technical teams use it to build and deploy AI-powered applications.",
+            }
+        ]
+    )
+    service = CompanyAnalysisService(client)
+
+    result = service.analyze_description(
+        "Provides infrastructure tooling for building and deploying AI applications."
+    )
+
+    assert result.status == "completed"
+    assert result.analysis is not None
+    assert result.analysis.business_model == "B2B SaaS"
 
 
 def test_analysis_service_surfaces_model_errors() -> None:
