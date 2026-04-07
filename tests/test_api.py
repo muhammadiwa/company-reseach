@@ -313,7 +313,11 @@ def test_get_companies_rejects_page_zero(tmp_path: Path) -> None:
     response = client.get("/companies?page=0")
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["query", "page"]
+    payload = response.json()
+    assert payload["success"] is False
+    assert payload["message"] == "Validation failed."
+    assert payload["error"]["code"] == "validation_error"
+    assert payload["error"]["detail"][0]["loc"] == ["query", "page"]
 
 
 def test_get_companies_rejects_limit_above_max(tmp_path: Path) -> None:
@@ -322,7 +326,11 @@ def test_get_companies_rejects_limit_above_max(tmp_path: Path) -> None:
     response = client.get("/companies?limit=1000")
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["query", "limit"]
+    payload = response.json()
+    assert payload["success"] is False
+    assert payload["message"] == "Validation failed."
+    assert payload["error"]["code"] == "validation_error"
+    assert payload["error"]["detail"][0]["loc"] == ["query", "limit"]
 
 
 def test_get_company_returns_detail(tmp_path: Path) -> None:
@@ -332,10 +340,12 @@ def test_get_company_returns_detail(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["id"] == 3
-    assert payload["company_name"] == "PlanGrid"
-    assert payload["source_name"] == "Y Combinator Companies API"
-    assert payload["analysis_status"] == "completed"
+    assert payload["success"] is True
+    assert payload["message"] == "Company retrieved successfully."
+    assert payload["data"]["id"] == 3
+    assert payload["data"]["company_name"] == "PlanGrid"
+    assert payload["data"]["source_name"] == "Y Combinator Companies API"
+    assert payload["data"]["analysis_status"] == "completed"
 
 
 def test_get_company_returns_fallbacks_for_missing_analysis_fields(tmp_path: Path) -> None:
@@ -345,13 +355,14 @@ def test_get_company_returns_fallbacks_for_missing_analysis_fields(tmp_path: Pat
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["company_name"] == "Retry Pending Co"
-    assert payload["industry"] == "Unknown"
-    assert payload["business_model"] == "Unknown"
-    assert payload["summary"] == "Analysis unavailable."
-    assert payload["use_case"] == "Use case unavailable."
-    assert payload["analysis_status"] == "failed"
-    assert payload["analysis_error"] == "OpenAI API request failed due to network error"
+    assert payload["success"] is True
+    assert payload["data"]["company_name"] == "Retry Pending Co"
+    assert payload["data"]["industry"] == "Unknown"
+    assert payload["data"]["business_model"] == "Unknown"
+    assert payload["data"]["summary"] == "Analysis unavailable."
+    assert payload["data"]["use_case"] == "Use case unavailable."
+    assert payload["data"]["analysis_status"] == "failed"
+    assert payload["data"]["analysis_error"] == "OpenAI API request failed due to network error"
 
 
 def test_get_company_returns_404_for_missing_id(tmp_path: Path) -> None:
@@ -360,7 +371,14 @@ def test_get_company_returns_404_for_missing_id(tmp_path: Path) -> None:
     response = client.get("/companies/999")
 
     assert response.status_code == 404
-    assert response.json() == {"detail": "Company with id 999 was not found"}
+    assert response.json() == {
+        "success": False,
+        "message": "Resource not found.",
+        "error": {
+            "code": "not_found",
+            "detail": "Company with id 999 was not found",
+        },
+    }
 
 
 def test_get_company_returns_422_for_invalid_id_type(tmp_path: Path) -> None:
@@ -370,4 +388,7 @@ def test_get_company_returns_422_for_invalid_id_type(tmp_path: Path) -> None:
 
     assert response.status_code == 422
     payload = response.json()
-    assert payload["detail"][0]["type"] == "int_parsing"
+    assert payload["success"] is False
+    assert payload["message"] == "Validation failed."
+    assert payload["error"]["code"] == "validation_error"
+    assert payload["error"]["detail"][0]["type"] == "int_parsing"

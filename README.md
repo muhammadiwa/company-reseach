@@ -35,10 +35,12 @@ Each record also keeps operational metadata such as:
 ## Core Capabilities
 
 - Public-source company collection
-- AI enrichment with structured JSON output
+- Multi-agent AI enrichment with structured JSON output
 - Validation and normalization of AI-generated data
+- Database-backed caching for repeated analysis inputs
 - SQLite persistence
 - REST API for list and detail access
+- Filtering, search, and pagination on company list responses
 - Retry handling for transient AI request failures
 - Stable API fallback behavior for incomplete analysis records
 
@@ -59,6 +61,7 @@ Main files:
 Responsible for turning company descriptions into structured business insights.
 
 Main files:
+- `src/ai/agents.py`
 - `src/ai/prompts.py`
 - `src/ai/client.py`
 - `src/ai/enrichment_service.py`
@@ -91,12 +94,28 @@ The enrichment flow takes a company description and produces:
 - `summary`
 - `use_case`
 
+The current implementation uses a multi-agent split:
+- `ResearchAgent`
+  - generates `industry`
+  - generates `business_model`
+- `SummarizationAgent`
+  - generates `summary`
+  - generates `use_case`
+
+`CompanyAnalysisService` orchestrates both agents, combines their outputs into a single validated result, and stores successful outputs in the analysis cache.
+
 The AI layer is intentionally strict:
 - model output must be structured JSON
 - output is validated before persistence
 - business-model labels are normalized to a controlled set
 - summaries are constrained to one short sentence
 - failures are recorded at the row level instead of breaking the full pipeline
+- repeated descriptions reuse cached analysis results instead of calling the LLM again
+
+The cache is:
+- database-backed
+- keyed by a versioned hash of the normalized description
+- designed to avoid reusing stale results across major analysis-strategy changes
 
 Supported business-model categories include:
 - `B2B`
@@ -139,6 +158,7 @@ Additional implementation notes are documented in:
 |   |-- config.py
 |   |-- main.py
 |   |-- ai/
+|   |   |-- agents.py
 |   |   |-- client.py
 |   |   |-- enrichment_service.py
 |   |   `-- prompts.py
@@ -154,6 +174,7 @@ Additional implementation notes are documented in:
 |   |   |-- models.py
 |   |   `-- repository.py
 |   |-- schemas/
+|   |   |-- analysis_agents.py
 |   |   |-- collected_company.py
 |   |   `-- enriched_company.py
 |   `-- services/
@@ -230,26 +251,53 @@ Response:
 
 ```json
 {
-  "status": "ok"
+  "success": true,
+  "message": "Service is healthy.",
+  "data": {
+    "status": "ok"
+  }
 }
 ```
 
 ### `GET /companies`
 
-Returns a list view of companies with their main AI-generated insights.
+Returns a paginated list view of companies with their main AI-generated insights.
+
+Supported query params:
+- `industry`
+- `search`
+- `page`
+- `limit`
+
+Behavior:
+- `industry` filters by the stored `industry` field
+- `search` matches against `company_name` and `description` case-insensitively
+- filtering and search are applied before pagination
+- `page` defaults to `1`
+- `limit` defaults to `10` and is capped at `50`
 
 Example response:
 
 ```json
-[
-  {
-    "id": 1,
-    "company_name": "PlanGrid",
-    "industry": "Construction Tech",
-    "business_model": "B2B SaaS",
-    "summary": "Cloud-based construction productivity platform for contractors and owners to manage blueprints, specs, photos, RFIs, and field workflows."
+{
+  "success": true,
+  "message": "Companies retrieved successfully.",
+  "data": [
+    {
+      "id": 1,
+      "company_name": "PlanGrid",
+      "industry": "Construction Tech",
+      "business_model": "B2B SaaS",
+      "summary": "Cloud-based construction productivity platform for contractors and owners to manage blueprints, specs, photos, RFIs, and field workflows."
+    }
+  ],
+  "meta": {
+    "total": 12,
+    "page": 1,
+    "limit": 10,
+    "has_next": true
   }
-]
+}
 ```
 
 ### `GET /companies/{id}`
@@ -260,21 +308,25 @@ Example response:
 
 ```json
 {
-  "id": 1,
-  "company_name": "PlanGrid",
-  "website": "http://plangrid.com/",
-  "description": "PlanGrid is the leader in construction productivity software...",
-  "industry": "Construction Tech",
-  "business_model": "B2B SaaS",
-  "summary": "Cloud-based construction productivity platform for contractors and owners to manage blueprints, specs, photos, RFIs, and field workflows.",
-  "use_case": "Contractors and construction managers use the platform on mobile and desktop to access and sync digital blueprints, track punch lists, submit RFIs, and coordinate field teams.",
-  "analysis_status": "completed",
-  "source_name": "Y Combinator Companies API",
-  "source_url": "https://www.ycombinator.com/companies/plangrid",
-  "analysis_error": null,
-  "analyzed_at": "2026-04-07T07:09:18.391239",
-  "created_at": "2026-04-07T07:09:11.991406",
-  "updated_at": "2026-04-07T07:09:18.391239"
+  "success": true,
+  "message": "Company retrieved successfully.",
+  "data": {
+    "id": 1,
+    "company_name": "PlanGrid",
+    "website": "http://plangrid.com/",
+    "description": "PlanGrid is the leader in construction productivity software...",
+    "industry": "Construction Tech",
+    "business_model": "B2B SaaS",
+    "summary": "Cloud-based construction productivity platform for contractors and owners to manage blueprints, specs, photos, RFIs, and field workflows.",
+    "use_case": "Contractors and construction managers use the platform on mobile and desktop to access and sync digital blueprints, track punch lists, submit RFIs, and coordinate field teams.",
+    "analysis_status": "completed",
+    "source_name": "Y Combinator Companies API",
+    "source_url": "https://www.ycombinator.com/companies/plangrid",
+    "analysis_error": null,
+    "analyzed_at": "2026-04-07T07:09:18.391239",
+    "created_at": "2026-04-07T07:09:11.991406",
+    "updated_at": "2026-04-07T07:09:18.391239"
+  }
 }
 ```
 
@@ -284,7 +336,12 @@ Example response:
 
 ```json
 {
-  "detail": "Company with id 9999 was not found"
+  "success": false,
+  "message": "Resource not found.",
+  "error": {
+    "code": "not_found",
+    "detail": "Company with id 9999 was not found"
+  }
 }
 ```
 
@@ -295,14 +352,19 @@ Status:
 
 ```json
 {
-  "detail": [
-    {
-      "type": "int_parsing",
-      "loc": ["path", "company_id"],
-      "msg": "Input should be a valid integer, unable to parse string as an integer",
-      "input": "not-a-number"
-    }
-  ]
+  "success": false,
+  "message": "Validation failed.",
+  "error": {
+    "code": "validation_error",
+    "detail": [
+      {
+        "type": "int_parsing",
+        "loc": ["path", "company_id"],
+        "msg": "Input should be a valid integer, unable to parse string as an integer",
+        "input": "not-a-number"
+      }
+    ]
+  }
 }
 ```
 
@@ -326,11 +388,14 @@ The operational state is still visible through:
 The system includes:
 - schema validation for collected records
 - schema validation for AI output
+- independent validation for research and summarization agent outputs
 - business-model normalization
 - one-sentence summary enforcement
+- database-backed analysis caching with versioned cache keys
 - retry handling for transient OpenAI request failures
 - record-level failure persistence
 - API fallback behavior for incomplete analysis records
+- filter-aware pagination metadata on `/companies`
 
 ## Testing
 
@@ -344,15 +409,18 @@ Coverage includes:
 - collection validation
 - database persistence
 - enrichment behavior
+- multi-agent orchestration behavior
+- analysis caching behavior
 - retry logic
 - API success cases
 - API error cases
+- API pagination, filtering, and search behavior
 - collect -> analyze -> save pipeline validation
 
 Latest validated result:
 
 ```text
-26 passed
+40 passed
 ```
 
 ## Design Decisions
@@ -372,6 +440,14 @@ Using a public API keeps collection more deterministic and maintainable than HTM
 ### Why Strict AI Output Handling
 
 The platform does not trust model output directly. It constrains, normalizes, validates, and only then stores results.
+
+### Why Multi-Agent Enrichment
+
+Splitting classification and summarization keeps responsibilities narrower and makes prompt behavior easier to reason about, test, and evolve.
+
+### Why Database-Backed Caching
+
+Caching repeated descriptions reduces redundant LLM calls across runs and keeps the optimization available beyond a single process lifetime.
 
 ### Why Read-Only API
 

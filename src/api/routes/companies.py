@@ -5,7 +5,7 @@ from collections.abc import Generator
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from src.api.schemas import CompanyDetail, CompanyListResponse
+from src.api.schemas import CompanyDetailResponse, CompanyListResponse
 from src.db.connection import get_session
 from src.db.repository import CompanyRepository
 from src.services.company_service import CompanyService
@@ -37,8 +37,8 @@ def list_companies(
     return service.list_companies(industry=industry, search=search, page=page, limit=limit)
 
 
-@router.get("/{company_id}", response_model=CompanyDetail)
-def get_company(company_id: int, service: CompanyService = Depends(get_company_service)) -> CompanyDetail:
+@router.get("/{company_id}", response_model=CompanyDetailResponse)
+def get_company(company_id: int, service: CompanyService = Depends(get_company_service)) -> CompanyDetailResponse:
     company = service.get_company(company_id)
     if company is None:
         raise HTTPException(

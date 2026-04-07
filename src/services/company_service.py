@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from src.api.schemas import CompanyDetail, CompanyListItem, CompanyListMeta, CompanyListResponse
+from src.api.schemas import CompanyDetail, CompanyDetailResponse, CompanyListItem, CompanyListMeta, CompanyListResponse
 from src.db.repository import CompanyRepository
 
 UNKNOWN_VALUE = "Unknown"
@@ -42,11 +42,15 @@ class CompanyService:
             ),
         )
 
-    def get_company(self, company_id: int) -> CompanyDetail | None:
+    def get_company(self, company_id: int) -> CompanyDetailResponse | None:
         company = self.repository.get_by_id(company_id)
         if company is None:
             return None
-        return self._to_detail(company)
+        return CompanyDetailResponse(
+            success=True,
+            message="Company retrieved successfully.",
+            data=self._to_detail(company),
+        )
 
     def _to_list_item(self, company: object) -> CompanyListItem:
         return CompanyListItem(

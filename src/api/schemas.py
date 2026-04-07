@@ -1,8 +1,30 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel
+
+
+class ApiError(BaseModel):
+    code: str
+    detail: Any
+
+
+class ErrorResponse(BaseModel):
+    success: bool
+    message: str
+    error: ApiError
+
+
+class HealthData(BaseModel):
+    status: str
+
+
+class HealthResponse(BaseModel):
+    success: bool
+    message: str
+    data: HealthData
 
 
 class CompanyListItem(BaseModel):
@@ -44,3 +66,9 @@ class CompanyDetail(BaseModel):
     analyzed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class CompanyDetailResponse(BaseModel):
+    success: bool
+    message: str
+    data: CompanyDetail
