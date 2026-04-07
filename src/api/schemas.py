@@ -6,26 +6,22 @@ from pydantic import BaseModel, ConfigDict
 
 
 class CompanyListItem(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     company_name: str
-    industry: str | None
-    business_model: str | None
-    summary: str | None
+    industry: str
+    business_model: str
+    summary: str
 
 
 class CompanyDetail(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     company_name: str
     website: str | None
     description: str
-    industry: str | None
-    business_model: str | None
-    summary: str | None
-    use_case: str | None
+    industry: str
+    business_model: str
+    summary: str
+    use_case: str
     analysis_status: str
 
     source_name: str | None

@@ -28,8 +28,7 @@ def get_company_service(session: Session = Depends(get_db_session)) -> CompanySe
 
 @router.get("", response_model=list[CompanyListItem])
 def list_companies(service: CompanyService = Depends(get_company_service)) -> list[CompanyListItem]:
-    companies = service.list_companies()
-    return [CompanyListItem.model_validate(company) for company in companies]
+    return list(service.list_companies())
 
 
 @router.get("/{company_id}", response_model=CompanyDetail)
@@ -40,4 +39,4 @@ def get_company(company_id: int, service: CompanyService = Depends(get_company_s
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Company with id {company_id} was not found",
         )
-    return CompanyDetail.model_validate(company)
+    return company
