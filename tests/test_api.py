@@ -18,7 +18,31 @@ def build_test_client(tmp_path: Path) -> TestClient:
     init_db(engine)
     repository = CompanyRepository(Session(engine))
 
-    repository.create(
+    companies = [
+        CompanyCreate(
+            company_name="OpenAI",
+            website="https://openai.com",
+            description="AI research and deployment company building foundation models and developer APIs.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/openai",
+            industry="AI",
+            business_model="API",
+            summary="Builds foundation models and APIs for AI applications.",
+            use_case="Developers use it to build AI-powered applications and assistants.",
+            analysis_status="completed",
+        ),
+        CompanyCreate(
+            company_name="Anthropic",
+            website="https://anthropic.com",
+            description="AI safety and research company developing language models for enterprise and developer use.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/anthropic",
+            industry="AI",
+            business_model="API",
+            summary="Develops AI models for enterprise and developer workflows.",
+            use_case="Teams use it to integrate advanced language models into business tools.",
+            analysis_status="completed",
+        ),
         CompanyCreate(
             company_name="PlanGrid",
             website="https://plangrid.com",
@@ -30,9 +54,7 @@ def build_test_client(tmp_path: Path) -> TestClient:
             summary="Provides construction productivity software for project teams.",
             use_case="Construction teams use it to manage plans and field coordination.",
             analysis_status="completed",
-        )
-    )
-    repository.create(
+        ),
         CompanyCreate(
             company_name="Gusto",
             website="https://gusto.com",
@@ -44,9 +66,67 @@ def build_test_client(tmp_path: Path) -> TestClient:
             summary="Provides payroll and HR software for businesses.",
             use_case="Businesses use it to run payroll and benefits operations.",
             analysis_status="completed",
-        )
-    )
-    repository.create(
+        ),
+        CompanyCreate(
+            company_name="OpenRouter",
+            website="https://openrouter.ai",
+            description="AI gateway platform for routing model requests across providers.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/openrouter",
+            industry="AI",
+            business_model="API",
+            summary="Routes model requests across multiple AI providers.",
+            use_case="Developers use it to access and compare multiple LLM providers.",
+            analysis_status="completed",
+        ),
+        CompanyCreate(
+            company_name="Perplexity",
+            website="https://perplexity.ai",
+            description="AI-powered answer engine for web search and question answering.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/perplexity",
+            industry="AI",
+            business_model="B2C",
+            summary="Provides AI-powered search and question answering.",
+            use_case="Users use it to research topics and get cited answers quickly.",
+            analysis_status="completed",
+        ),
+        CompanyCreate(
+            company_name="Harvey",
+            website="https://harvey.ai",
+            description="AI software for legal professionals and law firms.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/harvey",
+            industry="AI",
+            business_model="B2B SaaS",
+            summary="Builds AI software for legal workflows.",
+            use_case="Legal teams use it to accelerate drafting and research tasks.",
+            analysis_status="completed",
+        ),
+        CompanyCreate(
+            company_name="Cursor",
+            website="https://cursor.com",
+            description="AI code editor for software developers.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/cursor",
+            industry="AI",
+            business_model="B2B SaaS",
+            summary="Builds an AI-assisted code editor for developers.",
+            use_case="Engineers use it to write, refactor, and understand code faster.",
+            analysis_status="completed",
+        ),
+        CompanyCreate(
+            company_name="Vapi",
+            website="https://vapi.ai",
+            description="Developer platform for building AI voice agents and telephony workflows.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/vapi",
+            industry="AI",
+            business_model="API",
+            summary="Provides APIs for building AI voice agents.",
+            use_case="Developers use it to create phone-based AI assistants and workflows.",
+            analysis_status="completed",
+        ),
         CompanyCreate(
             company_name="Retry Pending Co",
             website=None,
@@ -59,8 +139,35 @@ def build_test_client(tmp_path: Path) -> TestClient:
             use_case=None,
             analysis_status="failed",
             analysis_error="OpenAI API request failed due to network error",
-        )
-    )
+        ),
+        CompanyCreate(
+            company_name="Airtable",
+            website="https://airtable.com",
+            description="No-code database and app builder for operational teams.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/airtable",
+            industry="Productivity",
+            business_model="B2B SaaS",
+            summary="Combines spreadsheets and databases for operational workflows.",
+            use_case="Teams use it to manage structured workflows without custom software.",
+            analysis_status="completed",
+        ),
+        CompanyCreate(
+            company_name="Figma",
+            website="https://figma.com",
+            description="Collaborative design software for product teams.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/figma",
+            industry="Design Tools",
+            business_model="B2B SaaS",
+            summary="Provides collaborative interface design software.",
+            use_case="Design and product teams use it to create and review interfaces together.",
+            analysis_status="completed",
+        ),
+    ]
+
+    for company in companies:
+        repository.create(company)
     repository.session.close()
 
     def override_company_service() -> CompanyService:
@@ -78,55 +185,91 @@ def test_get_companies_returns_all_companies(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload) == 3
-    assert set(payload[0].keys()) == {
+    assert payload["success"] is True
+    assert payload["message"] == "Companies retrieved successfully."
+    assert len(payload["data"]) == 10
+    assert payload["meta"] == {
+        "total": 12,
+        "page": 1,
+        "limit": 10,
+        "has_next": True,
+    }
+    assert set(payload["data"][0].keys()) == {
         "id",
         "company_name",
         "industry",
         "business_model",
         "summary",
     }
-    assert payload[0]["company_name"] == "PlanGrid"
-    assert payload[0]["industry"] == "Construction Tech"
-    assert payload[1]["company_name"] == "Gusto"
-    assert payload[2]["company_name"] == "Retry Pending Co"
-    assert payload[2]["industry"] == "Unknown"
-    assert payload[2]["business_model"] == "Unknown"
-    assert payload[2]["summary"] == "Analysis unavailable."
+    assert payload["data"][0]["company_name"] == "OpenAI"
+
+
+def test_get_companies_supports_pagination(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?page=2&limit=5")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["data"]) == 5
+    assert payload["meta"] == {
+        "total": 12,
+        "page": 2,
+        "limit": 5,
+        "has_next": True,
+    }
+    assert payload["data"][0]["company_name"] == "Perplexity"
 
 
 def test_get_companies_filters_by_industry(tmp_path: Path) -> None:
     client = build_test_client(tmp_path)
 
-    response = client.get("/companies?industry=HR%20Tech")
+    response = client.get("/companies?industry=AI&page=1")
 
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload) == 1
-    assert payload[0]["company_name"] == "Gusto"
-    assert payload[0]["industry"] == "HR Tech"
+    assert len(payload["data"]) == 7
+    assert payload["meta"] == {
+        "total": 7,
+        "page": 1,
+        "limit": 10,
+        "has_next": False,
+    }
+    assert all(item["industry"] == "AI" for item in payload["data"])
 
 
 def test_get_companies_searches_company_name_and_description(tmp_path: Path) -> None:
     client = build_test_client(tmp_path)
 
-    response = client.get("/companies?search=payroll")
+    response = client.get("/companies?search=openai&page=1")
 
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload) == 1
-    assert payload[0]["company_name"] == "Gusto"
+    assert len(payload["data"]) == 1
+    assert payload["meta"] == {
+        "total": 1,
+        "page": 1,
+        "limit": 10,
+        "has_next": False,
+    }
+    assert payload["data"][0]["company_name"] == "OpenAI"
 
 
 def test_get_companies_combines_industry_and_search(tmp_path: Path) -> None:
     client = build_test_client(tmp_path)
 
-    response = client.get("/companies?industry=HR%20Tech&search=Gusto")
+    response = client.get("/companies?industry=AI&search=openai&page=1")
 
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload) == 1
-    assert payload[0]["company_name"] == "Gusto"
+    assert len(payload["data"]) == 1
+    assert payload["data"][0]["company_name"] == "OpenAI"
+    assert payload["meta"] == {
+        "total": 1,
+        "page": 1,
+        "limit": 10,
+        "has_next": False,
+    }
 
 
 def test_get_companies_returns_empty_results_when_no_match(tmp_path: Path) -> None:
@@ -135,17 +278,61 @@ def test_get_companies_returns_empty_results_when_no_match(tmp_path: Path) -> No
     response = client.get("/companies?industry=FinTech&search=nonexistent")
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json() == {
+        "success": True,
+        "message": "Companies retrieved successfully.",
+        "data": [],
+        "meta": {
+            "total": 0,
+            "page": 1,
+            "limit": 10,
+            "has_next": False,
+        },
+    }
+
+
+def test_get_companies_returns_empty_page_when_page_exceeds_results(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?page=4&limit=5")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data"] == []
+    assert payload["meta"] == {
+        "total": 12,
+        "page": 4,
+        "limit": 5,
+        "has_next": False,
+    }
+
+
+def test_get_companies_rejects_page_zero(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?page=0")
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["query", "page"]
+
+
+def test_get_companies_rejects_limit_above_max(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?limit=1000")
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["query", "limit"]
 
 
 def test_get_company_returns_detail(tmp_path: Path) -> None:
     client = build_test_client(tmp_path)
 
-    response = client.get("/companies/1")
+    response = client.get("/companies/3")
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["id"] == 1
+    assert payload["id"] == 3
     assert payload["company_name"] == "PlanGrid"
     assert payload["source_name"] == "Y Combinator Companies API"
     assert payload["analysis_status"] == "completed"
@@ -154,7 +341,7 @@ def test_get_company_returns_detail(tmp_path: Path) -> None:
 def test_get_company_returns_fallbacks_for_missing_analysis_fields(tmp_path: Path) -> None:
     client = build_test_client(tmp_path)
 
-    response = client.get("/companies/3")
+    response = client.get("/companies/10")
 
     assert response.status_code == 200
     payload = response.json()

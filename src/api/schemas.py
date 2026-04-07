@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 
 class CompanyListItem(BaseModel):
@@ -11,6 +11,20 @@ class CompanyListItem(BaseModel):
     industry: str
     business_model: str
     summary: str
+
+
+class CompanyListMeta(BaseModel):
+    total: int
+    page: int
+    limit: int
+    has_next: bool
+
+
+class CompanyListResponse(BaseModel):
+    success: bool
+    message: str
+    data: list[CompanyListItem]
+    meta: CompanyListMeta
 
 
 class CompanyDetail(BaseModel):

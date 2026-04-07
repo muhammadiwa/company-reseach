@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from src.db.models import AnalysisCache, Company
@@ -112,6 +112,35 @@ class CompanyRepository:
 
         statement = statement.order_by(Company.id)
         return self.session.scalars(statement).all()
+
+    def list_filtered_paginated(
+        self,
+        *,
+        industry: str | None = None,
+        search: str | None = None,
+        offset: int = 0,
+        limit: int = 10,
+    ) -> tuple[Sequence[Company], int]:
+        statement = select(Company)
+
+        if industry:
+            statement = statement.where(Company.industry == industry)
+
+        if search:
+            like_pattern = f"%{search}%"
+            statement = statement.where(
+                or_(
+                    Company.company_name.ilike(like_pattern),
+                    Company.description.ilike(like_pattern),
+                )
+            )
+
+        count_statement = select(func.count()).select_from(statement.subquery())
+        total = self.session.scalar(count_statement) or 0
+
+        paginated_statement = statement.order_by(Company.id).offset(offset).limit(limit)
+        companies = self.session.scalars(paginated_statement).all()
+        return companies, total
 
 
 class AnalysisCacheRepository:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from src.api.schemas import CompanyDetail, CompanyListItem
+from src.api.schemas import CompanyDetail, CompanyListItem, CompanyListMeta, CompanyListResponse
 from src.db.repository import CompanyRepository
 
 UNKNOWN_VALUE = "Unknown"
@@ -19,9 +19,28 @@ class CompanyService:
         *,
         industry: str | None = None,
         search: str | None = None,
-    ) -> Sequence[CompanyListItem]:
-        companies = self.repository.list_filtered(industry=industry, search=search)
-        return [self._to_list_item(company) for company in companies]
+        page: int = 1,
+        limit: int = 10,
+    ) -> CompanyListResponse:
+        offset = (page - 1) * limit
+        companies, total = self.repository.list_filtered_paginated(
+            industry=industry,
+            search=search,
+            offset=offset,
+            limit=limit,
+        )
+        items = [self._to_list_item(company) for company in companies]
+        return CompanyListResponse(
+            success=True,
+            message="Companies retrieved successfully.",
+            data=items,
+            meta=CompanyListMeta(
+                total=total,
+                page=page,
+                limit=limit,
+                has_next=(page * limit) < total,
+            ),
+        )
 
     def get_company(self, company_id: int) -> CompanyDetail | None:
         company = self.repository.get_by_id(company_id)
