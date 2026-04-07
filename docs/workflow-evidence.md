@@ -15,6 +15,9 @@ The process followed a staged sequence:
 8. implement the required API endpoints
 9. validate the system end to end
 10. refine API behavior, retries, fallback handling, and documentation
+11. add a static frontend for browsing companies
+12. extract collection and enrichment flows into reusable services
+13. expose operational workflows through API endpoints
 
 ## Observable Agentic Behaviors
 
@@ -48,6 +51,15 @@ The workflow included:
 - added required `GET /companies` and `GET /companies/{id}`
 - aligned `/companies` response shape with the brief example
 - added fallback behavior for incomplete analysis records
+- added response envelopes for success and error consistency
+- added operational endpoints for collection, enrichment, and system status
+
+### Frontend
+
+- added a static FastAPI-served frontend instead of introducing a separate build pipeline
+- connected the UI to filtering, search, and pagination on `/companies`
+- added controls to trigger collection and enrichment from the browser
+- added a status panel backed by `/operations/status`
 
 ## Human Review And Control
 

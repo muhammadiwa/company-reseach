@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.db.models import AnalysisCache, Company
@@ -141,6 +141,21 @@ class CompanyRepository:
         paginated_statement = statement.order_by(Company.id).offset(offset).limit(limit)
         companies = self.session.scalars(paginated_statement).all()
         return companies, total
+
+    def get_analysis_status_counts(self) -> dict[str, int]:
+        statement = select(
+            func.count().label("total_companies"),
+            func.sum(case((Company.analysis_status == "completed", 1), else_=0)).label("completed"),
+            func.sum(case((Company.analysis_status == "pending", 1), else_=0)).label("pending"),
+            func.sum(case((Company.analysis_status == "failed", 1), else_=0)).label("failed"),
+        )
+        row = self.session.execute(statement).one()
+        return {
+            "total_companies": int(row.total_companies or 0),
+            "completed": int(row.completed or 0),
+            "pending": int(row.pending or 0),
+            "failed": int(row.failed or 0),
+        }
 
 
 class AnalysisCacheRepository:

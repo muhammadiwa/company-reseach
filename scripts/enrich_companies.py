@@ -11,6 +11,7 @@ from src.ai.client import OpenAIResponsesClient
 from src.ai.enrichment_service import CompanyAnalysisService
 from src.db.connection import get_session, init_db
 from src.db.repository import AnalysisCacheRepository, CompanyRepository
+from src.services.enrichment_run_service import EnrichmentRunService
 
 
 def main() -> None:
@@ -19,15 +20,12 @@ def main() -> None:
     with get_session() as session:
         repository = CompanyRepository(session)
         cache_repository = AnalysisCacheRepository(session)
-        service = CompanyAnalysisService(OpenAIResponsesClient(), cache_repository=cache_repository)
-        companies = repository.list_pending_analysis()
-
-        for company in companies:
-            result = service.analyze_description(company.description)
-            if result.analysis is not None:
-                repository.update_analysis_success(company, result.analysis)
-            else:
-                repository.update_analysis_failure(company, result.error or "unknown analysis error")
+        analysis_service = CompanyAnalysisService(
+            OpenAIResponsesClient(),
+            cache_repository=cache_repository,
+        )
+        service = EnrichmentRunService(repository, analysis_service)
+        service.run()
 
 
 if __name__ == "__main__":

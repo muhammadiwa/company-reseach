@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from src.api.routes.companies import router as companies_router
+from src.api.routes.operations import router as operations_router
 from src.api.schemas import ErrorResponse, HealthData, HealthResponse
 from src.db.connection import init_db
 
@@ -20,6 +21,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Company Research API", version="0.1.0", lifespan=lifespan)
 app.include_router(companies_router)
+app.include_router(operations_router)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
