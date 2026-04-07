@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+from src.ai.client import LLMClient
+from src.ai.enrichment_service import CompanyAnalysisService
+
+
+class FakeLLMClient(LLMClient):
+    def __init__(self, responses: list[dict[str, object]] | None = None, error: str | None = None) -> None:
+        self.responses = responses or []
+        self.error = error
+        self.calls: list[dict[str, object]] = []
+
+    def generate_structured_output(
+        self,
+        *,
+        system_prompt: str,
+        user_input: str,
+        schema_name: str,
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        self.calls.append(
+            {
+                "system_prompt": system_prompt,
+                "user_input": user_input,
+                "schema_name": schema_name,
+                "schema": schema,
+            }
+        )
+        if self.error:
+            raise RuntimeError(self.error)
+        return self.responses.pop(0)
+
+
+def test_analysis_service_returns_structured_output_for_multiple_companies() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "Construction Software",
+                "business_model": "B2B SaaS",
+                "summary": "Provides construction productivity software for field and project teams.",
+                "use_case": "Construction companies use it to manage drawings, tasks, and field collaboration.",
+            },
+            {
+                "industry": "Payroll Software",
+                "business_model": "B2B SaaS",
+                "summary": "Provides payroll and HR software for small and mid-sized businesses.",
+                "use_case": "Employers use it to run payroll, benefits, and HR operations from one system.",
+            },
+            {
+                "industry": "Product Analytics",
+                "business_model": "B2B SaaS",
+                "summary": "Provides product analytics software for digital product teams.",
+                "use_case": "Product teams use it to measure user behavior and improve product decisions.",
+            },
+        ]
+    )
+    service = CompanyAnalysisService(client)
+
+    descriptions = [
+        "PlanGrid is the leader in construction productivity software used by contractors and field teams.",
+        "Gusto provides payroll, benefits, and HR tools for businesses.",
+        "Amplitude helps digital product teams understand user behavior with analytics.",
+    ]
+
+    results = [service.analyze_description(description) for description in descriptions]
+
+    assert all(result.status == "completed" for result in results)
+    assert all(result.analysis is not None for result in results)
+    assert results[0].analysis.industry == "Construction Software"
+    assert results[1].analysis.business_model == "B2B SaaS"
+    assert results[2].analysis.summary.startswith("Provides product analytics")
+    assert len(client.calls) == 3
+
+
+def test_analysis_service_handles_missing_description() -> None:
+    service = CompanyAnalysisService(FakeLLMClient())
+
+    result = service.analyze_description("   ")
+
+    assert result.status == "failed"
+    assert result.analysis is None
+    assert result.error == "company description is missing"
+
+
+def test_analysis_service_handles_too_short_description() -> None:
+    service = CompanyAnalysisService(FakeLLMClient())
+
+    result = service.analyze_description("AI tools")
+
+    assert result.status == "failed"
+    assert result.analysis is None
+    assert result.error == "company description is too short to analyze reliably"
+
+
+def test_analysis_service_rejects_invalid_model_output() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "",
+                "business_model": "B2B SaaS",
+                "summary": "A" * 241,
+                "use_case": "Teams use it to automate work.",
+            }
+        ]
+    )
+    service = CompanyAnalysisService(client)
+
+    result = service.analyze_description(
+        "Provides automation software for business teams to manage workflows and tasks."
+    )
+
+    assert result.status == "failed"
+    assert result.analysis is None
+    assert result.error is not None
+
+
+def test_analysis_service_surfaces_model_errors() -> None:
+    service = CompanyAnalysisService(FakeLLMClient(error="model refused request"))
+
+    result = service.analyze_description(
+        "Provides AI infrastructure for enterprise document search and assistants."
+    )
+
+    assert result.status == "failed"
+    assert result.analysis is None
+    assert result.error == "model refused request"
