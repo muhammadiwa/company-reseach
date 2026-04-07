@@ -115,13 +115,17 @@ class CompanyRepository:
 
 
 class AnalysisCacheRepository:
+    CACHE_NAMESPACE = "company-analysis:v2:multi-agent"
+
     def __init__(self, session: Session) -> None:
         self.session = session
 
     @staticmethod
-    def build_description_hash(description: str) -> str:
-        normalized = description.strip().encode("utf-8")
-        return hashlib.sha256(normalized).hexdigest()
+    def build_description_hash(description: str, *, namespace: str | None = None) -> str:
+        active_namespace = namespace or AnalysisCacheRepository.CACHE_NAMESPACE
+        normalized = description.strip()
+        payload = f"{active_namespace}\n{normalized}".encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
 
     def get_by_description(self, description: str) -> EnrichedCompany | None:
         description_hash = self.build_description_hash(description)

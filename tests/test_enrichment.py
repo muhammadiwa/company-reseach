@@ -8,6 +8,7 @@ from urllib.request import Request
 
 from sqlalchemy.orm import Session
 
+from src.ai.agents import ResearchAgent, SummarizationAgent
 from src.ai.client import LLMClient
 from src.ai.client import OpenAIResponsesClient
 from src.ai.enrichment_service import CompanyAnalysisService
@@ -48,18 +49,24 @@ def test_analysis_service_returns_structured_output_for_multiple_companies() -> 
             {
                 "industry": "Construction Software",
                 "business_model": "B2B SaaS",
+            },
+            {
                 "summary": "Provides construction productivity software for field and project teams.",
                 "use_case": "Construction companies use it to manage drawings, tasks, and field collaboration.",
             },
             {
                 "industry": "Payroll Software",
                 "business_model": "B2B SaaS",
+            },
+            {
                 "summary": "Provides payroll and HR software for small and mid-sized businesses.",
                 "use_case": "Employers use it to run payroll, benefits, and HR operations from one system.",
             },
             {
                 "industry": "Product Analytics",
                 "business_model": "B2B SaaS",
+            },
+            {
                 "summary": "Provides product analytics software for digital product teams.",
                 "use_case": "Product teams use it to measure user behavior and improve product decisions.",
             },
@@ -80,7 +87,43 @@ def test_analysis_service_returns_structured_output_for_multiple_companies() -> 
     assert results[0].analysis.industry == "Construction Software"
     assert results[1].analysis.business_model == "B2B SaaS"
     assert results[2].analysis.summary.startswith("Provides product analytics")
-    assert len(client.calls) == 3
+    assert len(client.calls) == 6
+
+
+def test_research_agent_returns_industry_and_business_model() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "industry": "FinTech",
+                "business_model": "B2C",
+            }
+        ]
+    )
+    agent = ResearchAgent(client)
+
+    result = agent.analyze("Provides mobile money transfers for consumers.")
+
+    assert result.industry == "FinTech"
+    assert result.business_model == "B2C"
+    assert len(client.calls) == 1
+
+
+def test_summarization_agent_returns_summary_and_use_case() -> None:
+    client = FakeLLMClient(
+        responses=[
+            {
+                "summary": "Provides product analytics software for digital teams.",
+                "use_case": "Product teams use it to analyze user behavior and guide roadmap decisions.",
+            }
+        ]
+    )
+    agent = SummarizationAgent(client)
+
+    result = agent.analyze("Provides product analytics software for digital product teams.")
+
+    assert result.summary == "Provides product analytics software for digital teams."
+    assert result.use_case.startswith("Product teams use it")
+    assert len(client.calls) == 1
 
 
 def test_analysis_service_handles_missing_description() -> None:
@@ -109,8 +152,6 @@ def test_analysis_service_rejects_invalid_model_output() -> None:
             {
                 "industry": "",
                 "business_model": "B2B SaaS and Hardware",
-                "summary": "A" * 241,
-                "use_case": "Teams use it to automate work.",
             }
         ]
     )
@@ -131,6 +172,8 @@ def test_analysis_service_rejects_multi_sentence_summary() -> None:
             {
                 "industry": "Developer Tools",
                 "business_model": "SaaS",
+            },
+            {
                 "summary": "Provides coding tools for developers. It also offers collaboration features.",
                 "use_case": "Engineering teams use it to write and review code more efficiently.",
             }
@@ -153,6 +196,8 @@ def test_analysis_service_shortens_overlong_single_sentence_summary() -> None:
             {
                 "industry": "Developer Tools",
                 "business_model": "B2B SaaS",
+            },
+            {
                 "summary": "Provides developer workflow automation software for engineering teams that need release controls, deployment visibility, approval workflows, audit trails, and operational reporting across large multi-service software environments.",
                 "use_case": "Engineering teams use it to standardize and monitor deployment workflows.",
             }
@@ -175,6 +220,8 @@ def test_analysis_service_normalizes_business_model_variants() -> None:
             {
                 "industry": "3D Visualization",
                 "business_model": "B2B SaaS and Hardware",
+            },
+            {
                 "summary": "Provides tools to create and share 3D digital twins of physical spaces.",
                 "use_case": "Real estate and construction teams use it for virtual tours and site documentation.",
             }
@@ -197,6 +244,8 @@ def test_analysis_service_normalizes_requirement_adjacent_business_model_labels(
             {
                 "industry": "AI Infrastructure",
                 "business_model": "B2B SaaS and Hardware",
+            },
+            {
                 "summary": "Provides AI infrastructure software for technical teams.",
                 "use_case": "Technical teams use it to build and deploy AI-powered applications.",
             }
@@ -234,6 +283,8 @@ def test_analysis_service_uses_cached_result_for_same_description(tmp_path: Path
             {
                 "industry": "Developer Tools",
                 "business_model": "B2B SaaS",
+            },
+            {
                 "summary": "Provides developer tooling for software teams.",
                 "use_case": "Software teams use it to improve engineering workflows.",
             }
@@ -255,7 +306,7 @@ def test_analysis_service_uses_cached_result_for_same_description(tmp_path: Path
     assert second_result.status == "completed"
     assert second_result.analysis is not None
     assert second_result.cached is True
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2
     assert cached_analysis is not None
     assert cached_analysis.model_dump() == first_result.analysis.model_dump()
 
@@ -267,6 +318,18 @@ def test_analysis_cache_hash_is_stable_for_trimmed_description() -> None:
     padded_hash = AnalysisCacheRepository.build_description_hash(f"  {description}  ")
 
     assert trimmed_hash == padded_hash
+
+
+def test_analysis_cache_hash_changes_when_cache_namespace_changes() -> None:
+    description = "Provides AI workflow tooling for software teams."
+
+    current_hash = AnalysisCacheRepository.build_description_hash(description)
+    legacy_hash = AnalysisCacheRepository.build_description_hash(
+        description,
+        namespace="company-analysis:v1:single-agent",
+    )
+
+    assert current_hash != legacy_hash
 
 
 class RetryTestClient(OpenAIResponsesClient):

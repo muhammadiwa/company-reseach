@@ -67,18 +67,24 @@ def test_collect_analyze_and_save_pipeline(tmp_path: Path) -> None:
                 {
                     "industry": "Construction Tech",
                     "business_model": "B2B SaaS",
+                },
+                {
                     "summary": "Provides construction productivity software for project teams.",
                     "use_case": "Construction teams use it to manage plans and field coordination.",
                 },
                 {
                     "industry": "HR Tech",
                     "business_model": "B2B SaaS",
+                },
+                {
                     "summary": "Provides payroll and HR software for businesses.",
                     "use_case": "Businesses use it to run payroll and administer benefits.",
                 },
                 {
                     "industry": "3D Visualization",
                     "business_model": "B2B SaaS",
+                },
+                {
                     "summary": "Provides tools to create and share 3D digital twins of physical spaces.",
                     "use_case": "Real estate and construction teams use it for virtual tours and site documentation.",
                 },
@@ -160,6 +166,8 @@ def test_analysis_cache_prevents_duplicate_ai_calls_and_preserves_data_consisten
             {
                 "industry": "Developer Tools",
                 "business_model": "B2B SaaS",
+            },
+            {
                 "summary": "Provides developer tooling for software teams.",
                 "use_case": "Software teams use it to improve engineering workflows.",
             }
@@ -200,7 +208,7 @@ def test_analysis_cache_prevents_duplicate_ai_calls_and_preserves_data_consisten
         stored_companies = repository.list_all()
         cached_analysis = cache_repository.get_by_description(description)
 
-    assert client.calls == 1
+    assert client.calls == 2
     assert second_result.cached is True
     assert cached_analysis is not None
     assert len(stored_companies) == 2
