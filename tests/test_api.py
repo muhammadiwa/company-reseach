@@ -36,7 +36,7 @@ def build_test_client(tmp_path: Path) -> TestClient:
         CompanyCreate(
             company_name="Gusto",
             website="https://gusto.com",
-            description="Payroll and HR platform.",
+            description="Payroll and HR platform for businesses.",
             source_name="Y Combinator Companies API",
             source_url="https://www.ycombinator.com/companies/gusto",
             industry="HR Tech",
@@ -93,6 +93,49 @@ def test_get_companies_returns_all_companies(tmp_path: Path) -> None:
     assert payload[2]["industry"] == "Unknown"
     assert payload[2]["business_model"] == "Unknown"
     assert payload[2]["summary"] == "Analysis unavailable."
+
+
+def test_get_companies_filters_by_industry(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?industry=HR%20Tech")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["company_name"] == "Gusto"
+    assert payload[0]["industry"] == "HR Tech"
+
+
+def test_get_companies_searches_company_name_and_description(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?search=payroll")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["company_name"] == "Gusto"
+
+
+def test_get_companies_combines_industry_and_search(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?industry=HR%20Tech&search=Gusto")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["company_name"] == "Gusto"
+
+
+def test_get_companies_returns_empty_results_when_no_match(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies?industry=FinTech&search=nonexistent")
+
+    assert response.status_code == 200
+    assert response.json() == []
 
 
 def test_get_company_returns_detail(tmp_path: Path) -> None:

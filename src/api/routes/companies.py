@@ -27,8 +27,12 @@ def get_company_service(session: Session = Depends(get_db_session)) -> CompanySe
 
 
 @router.get("", response_model=list[CompanyListItem])
-def list_companies(service: CompanyService = Depends(get_company_service)) -> list[CompanyListItem]:
-    return list(service.list_companies())
+def list_companies(
+    industry: str | None = None,
+    search: str | None = None,
+    service: CompanyService = Depends(get_company_service),
+) -> list[CompanyListItem]:
+    return list(service.list_companies(industry=industry, search=search))
 
 
 @router.get("/{company_id}", response_model=CompanyDetail)

@@ -14,8 +14,14 @@ class CompanyService:
     def __init__(self, repository: CompanyRepository) -> None:
         self.repository = repository
 
-    def list_companies(self) -> Sequence[CompanyListItem]:
-        return [self._to_list_item(company) for company in self.repository.list_all()]
+    def list_companies(
+        self,
+        *,
+        industry: str | None = None,
+        search: str | None = None,
+    ) -> Sequence[CompanyListItem]:
+        companies = self.repository.list_filtered(industry=industry, search=search)
+        return [self._to_list_item(company) for company in companies]
 
     def get_company(self, company_id: int) -> CompanyDetail | None:
         company = self.repository.get_by_id(company_id)

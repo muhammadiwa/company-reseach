@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from src.db.models import Company
@@ -88,3 +88,26 @@ class CompanyRepository:
 
     def list_all(self) -> Sequence[Company]:
         return self.session.scalars(select(Company).order_by(Company.id)).all()
+
+    def list_filtered(
+        self,
+        *,
+        industry: str | None = None,
+        search: str | None = None,
+    ) -> Sequence[Company]:
+        statement = select(Company)
+
+        if industry:
+            statement = statement.where(Company.industry == industry)
+
+        if search:
+            like_pattern = f"%{search}%"
+            statement = statement.where(
+                or_(
+                    Company.company_name.ilike(like_pattern),
+                    Company.description.ilike(like_pattern),
+                )
+            )
+
+        statement = statement.order_by(Company.id)
+        return self.session.scalars(statement).all()
