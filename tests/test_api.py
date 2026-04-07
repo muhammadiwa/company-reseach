@@ -392,3 +392,36 @@ def test_get_company_returns_422_for_invalid_id_type(tmp_path: Path) -> None:
     assert payload["message"] == "Validation failed."
     assert payload["error"]["code"] == "validation_error"
     assert payload["error"]["detail"][0]["type"] == "int_parsing"
+
+
+def test_company_detail_html_page_returns_app_shell(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/company/3", headers={"accept": "text/html"})
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert 'id="detail-view"' in response.text
+    assert 'id="detail-company-name"' in response.text
+
+
+def test_company_detail_html_page_handles_missing_company_in_frontend(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/company/999", headers={"accept": "text/html"})
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert 'id="detail-error-state"' in response.text
+
+
+def test_get_company_with_html_accept_still_returns_json_api_response(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies/3", headers={"accept": "text/html"})
+
+    assert response.status_code == 200
+    assert "application/json" in response.headers["content-type"]
+    payload = response.json()
+    assert payload["success"] is True
+    assert payload["data"]["id"] == 3

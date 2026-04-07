@@ -8,7 +8,7 @@
   </head>
   <body>
     <div class="page-shell">
-      <header class="hero">
+      <header id="list-hero" class="hero">
         <div class="hero-copy">
           <p class="eyebrow">AI Company Intelligence</p>
           <h1>Explore enriched company profiles with fast search and filtering.</h1>
@@ -29,7 +29,7 @@
         </div>
       </header>
 
-      <main class="content-grid">
+      <main id="list-view" class="content-grid">
         <section class="operations-card">
           <div class="operations-header">
             <div>
@@ -156,10 +156,85 @@
           </footer>
         </section>
       </main>
+      <section id="detail-view" class="detail-layout hidden" aria-live="polite">
+        <section class="detail-page-header">
+          <p class="eyebrow">Company Intelligence</p>
+          <h1>Focused company profiles with enriched context and AI insights.</h1>
+          <p class="hero-text">
+            Review one company at a time with clear business context, raw description, and
+            structured AI analysis in a readable profile layout.
+          </p>
+        </section>
+
+        <div id="detail-loading-state" class="state-block hidden">
+          <div class="loader"></div>
+          <p>Loading company details...</p>
+        </div>
+
+        <div id="detail-error-state" class="state-block hidden">
+          <h3 id="detail-error-title">Unable to load company details</h3>
+          <p id="detail-error-message">Please try again.</p>
+          <a class="button button-secondary detail-back-link" href="/">Back to companies</a>
+        </div>
+
+        <article id="detail-content" class="detail-card hidden">
+          <a class="detail-back-link" href="/">Back to companies</a>
+
+          <header class="detail-hero">
+            <div>
+              <p class="eyebrow">Company Profile</p>
+              <h1 id="detail-company-name" class="detail-title"></h1>
+            </div>
+            <div class="pill-row detail-pill-row">
+              <span id="detail-industry" class="pill industry-pill"></span>
+              <span id="detail-business-model" class="pill model-pill"></span>
+            </div>
+          </header>
+
+          <div class="detail-grid">
+            <section class="detail-section">
+              <p class="results-label">Basic Info</p>
+              <dl class="detail-facts">
+                <div>
+                  <dt>Website</dt>
+                  <dd id="detail-website"></dd>
+                </div>
+                <div>
+                  <dt>Industry</dt>
+                  <dd id="detail-industry-text"></dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="detail-section">
+              <p class="results-label">Description</p>
+              <p id="detail-description" class="detail-copy"></p>
+            </section>
+
+            <section class="detail-section">
+              <p class="results-label">AI Insights</p>
+              <dl class="detail-facts detail-facts-stack">
+                <div>
+                  <dt>Business Model</dt>
+                  <dd id="detail-business-model-text"></dd>
+                </div>
+                <div>
+                  <dt>Summary</dt>
+                  <dd id="detail-summary"></dd>
+                </div>
+                <div>
+                  <dt>Potential Use Case</dt>
+                  <dd id="detail-use-case"></dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        </article>
+      </section>
     </div>
 
     <template id="company-card-template">
-      <article class="company-card">
+      <a class="company-card" href="/">
         <div class="company-card-top">
           <div>
             <p class="company-id"></p>
@@ -171,7 +246,7 @@
           </div>
         </div>
         <p class="company-summary"></p>
-      </article>
+      </a>
     </template>
 
     <script src="/static/app.js" defer></script>

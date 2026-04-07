@@ -1,3 +1,7 @@
+const pathMatch = window.location.pathname.match(/^\/company\/(\d+)\/?$/);
+const detailCompanyId = pathMatch ? Number(pathMatch[1]) : null;
+const isDetailPage = Number.isInteger(detailCompanyId);
+
 const state = {
   page: 1,
   limit: 10,
@@ -9,6 +13,9 @@ const state = {
 };
 
 const elements = {
+  listHero: document.getElementById("list-hero"),
+  listView: document.getElementById("list-view"),
+  detailView: document.getElementById("detail-view"),
   form: document.getElementById("filters-form"),
   searchInput: document.getElementById("search-input"),
   industrySelect: document.getElementById("industry-select"),
@@ -36,7 +43,42 @@ const elements = {
   opsPending: document.getElementById("ops-pending"),
   opsFailed: document.getElementById("ops-failed"),
   collectLimitInput: document.getElementById("collect-limit-input"),
+  detailContent: document.getElementById("detail-content"),
+  detailLoadingState: document.getElementById("detail-loading-state"),
+  detailErrorState: document.getElementById("detail-error-state"),
+  detailErrorTitle: document.getElementById("detail-error-title"),
+  detailErrorMessage: document.getElementById("detail-error-message"),
+  detailCompanyName: document.getElementById("detail-company-name"),
+  detailWebsite: document.getElementById("detail-website"),
+  detailIndustry: document.getElementById("detail-industry"),
+  detailIndustryText: document.getElementById("detail-industry-text"),
+  detailBusinessModel: document.getElementById("detail-business-model"),
+  detailBusinessModelText: document.getElementById("detail-business-model-text"),
+  detailDescription: document.getElementById("detail-description"),
+  detailSummary: document.getElementById("detail-summary"),
+  detailUseCase: document.getElementById("detail-use-case"),
 };
+
+async function fetchJson(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/json");
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error("Expected JSON response but received a different content type.");
+  }
+  const payload = await response.json();
+  if (!response.ok || !payload.success) {
+    throw new Error(payload?.error?.detail || payload?.message || "Request failed.");
+  }
+  return payload;
+}
 
 async function fetchCompanies() {
   setLoading(true);
@@ -56,13 +98,7 @@ async function fetchCompanies() {
   }
 
   try {
-    const response = await fetch(`/companies?${params.toString()}`);
-    const payload = await response.json();
-
-    if (!response.ok || !payload.success) {
-      throw new Error(payload?.error?.detail || payload?.message || "Request failed.");
-    }
-
+    const payload = await fetchJson(`/companies?${params.toString()}`);
     renderCompanies(payload.data);
     applyMeta(payload.meta);
     collectIndustries(payload.data);
@@ -75,15 +111,28 @@ async function fetchCompanies() {
   }
 }
 
+async function fetchCompanyDetail(companyId) {
+  setDetailLoading(true);
+  hideDetailError();
+
+  try {
+    const payload = await fetchJson(`/companies/${companyId}`);
+    renderCompanyDetail(payload.data);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error.";
+    const isNotFound = message.includes("was not found");
+    setDetailError(
+      isNotFound ? "Company not found" : "Unable to load company details",
+      message
+    );
+  } finally {
+    setDetailLoading(false);
+  }
+}
+
 async function fetchOperationsStatus() {
   try {
-    const response = await fetch("/operations/status");
-    const payload = await response.json();
-
-    if (!response.ok || !payload.success) {
-      throw new Error(payload?.error?.detail || payload?.message || "Unable to fetch status.");
-    }
-
+    const payload = await fetchJson("/operations/status");
     elements.opsTotal.textContent = payload.data.total_companies;
     elements.opsCompleted.textContent = payload.data.completed;
     elements.opsPending.textContent = payload.data.pending;
@@ -109,15 +158,14 @@ async function runOperation(endpoint, button, successFormatter, body) {
       options.body = JSON.stringify(body);
     }
 
-    const response = await fetch(endpoint, options);
-    const payload = await response.json();
-
-    if (!response.ok || !payload.success) {
-      throw new Error(payload?.error?.detail || payload?.message || "Operation failed.");
-    }
-
+    const payload = await fetchJson(endpoint, options);
     setOperationsMessage(successFormatter(payload.data), false, false);
-    await Promise.all([fetchCompanies(), fetchOperationsStatus()]);
+
+    if (isDetailPage) {
+      await Promise.all([fetchCompanyDetail(detailCompanyId), fetchOperationsStatus()]);
+    } else {
+      await Promise.all([fetchCompanies(), fetchOperationsStatus()]);
+    }
   } catch (error) {
     setOperationsMessage(
       error instanceof Error ? error.message : "Operation failed.",
@@ -156,6 +204,8 @@ function renderCompanies(companies) {
 
   for (const company of companies) {
     const fragment = elements.cardTemplate.content.cloneNode(true);
+    const card = fragment.querySelector(".company-card");
+    card.href = `/company/${company.id}`;
     fragment.querySelector(".company-id").textContent = `ID ${company.id}`;
     fragment.querySelector(".company-name").textContent = company.company_name;
     fragment.querySelector(".industry-pill").textContent = company.industry;
@@ -163,6 +213,32 @@ function renderCompanies(companies) {
     fragment.querySelector(".company-summary").textContent = company.summary;
     elements.companyList.appendChild(fragment);
   }
+}
+
+function renderCompanyDetail(company) {
+  elements.detailContent.classList.remove("hidden");
+  elements.detailCompanyName.textContent = company.company_name;
+  elements.detailIndustry.textContent = company.industry;
+  elements.detailIndustryText.textContent = company.industry;
+  elements.detailBusinessModel.textContent = company.business_model;
+  elements.detailBusinessModelText.textContent = company.business_model;
+  elements.detailDescription.textContent = company.description;
+  elements.detailSummary.textContent = company.summary;
+  elements.detailUseCase.textContent = company.use_case;
+
+  if (company.website) {
+    const link = document.createElement("a");
+    link.className = "detail-link";
+    link.href = company.website;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = "Visit website";
+    elements.detailWebsite.replaceChildren(link);
+  } else {
+    elements.detailWebsite.textContent = "Not available";
+  }
+
+  document.title = `${company.company_name} | Company Research Platform`;
 }
 
 function applyMeta(meta) {
@@ -235,6 +311,25 @@ function hideError() {
   elements.errorState.classList.add("hidden");
 }
 
+function setDetailLoading(isLoading) {
+  elements.detailLoadingState.classList.toggle("hidden", !isLoading);
+  if (isLoading) {
+    elements.detailContent.classList.add("hidden");
+    elements.detailErrorState.classList.add("hidden");
+  }
+}
+
+function setDetailError(title, message) {
+  elements.detailErrorTitle.textContent = title;
+  elements.detailErrorMessage.textContent = message;
+  elements.detailErrorState.classList.remove("hidden");
+  elements.detailContent.classList.add("hidden");
+}
+
+function hideDetailError() {
+  elements.detailErrorState.classList.add("hidden");
+}
+
 function resetFilters() {
   state.search = "";
   state.industry = "";
@@ -252,60 +347,82 @@ function setOperationsMessage(message, isError, isHidden) {
   elements.operationsMessage.classList.toggle("is-error", isError);
 }
 
-elements.form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  state.search = elements.searchInput.value.trim();
-  state.industry = elements.industrySelect.value;
-  state.limit = Number(elements.limitSelect.value);
-  state.page = 1;
-  fetchCompanies();
-});
-
-elements.resetButton.addEventListener("click", () => {
-  resetFilters();
-  fetchCompanies();
-});
-
-elements.prevButton.addEventListener("click", () => {
-  if (state.page <= 1) {
-    return;
-  }
-  state.page -= 1;
-  fetchCompanies();
-});
-
-elements.nextButton.addEventListener("click", () => {
-  if (!state.hasNext) {
-    return;
-  }
-  state.page += 1;
-  fetchCompanies();
-});
-
-elements.collectButton.addEventListener("click", () => {
-  try {
-    const limit = readCollectLimit();
-    runOperation(
-      "/operations/collect",
-      elements.collectButton,
-      (data) => {
-        return `Collection finished: ${data.inserted} inserted, ${data.skipped} skipped from ${data.collected} collected records.`;
-      },
-      limit === null ? undefined : { limit }
-    );
-  } catch (error) {
-    setOperationsMessage(
-      error instanceof Error ? error.message : "Invalid collect limit.",
-      true,
-      false
-    );
-  }
-});
-
-elements.enrichButton.addEventListener("click", () => {
-  runOperation("/operations/enrich", elements.enrichButton, (data) => {
-    return `Enrichment finished: ${data.completed} completed, ${data.failed} failed out of ${data.processed} processed companies.`;
+function bindListEvents() {
+  elements.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    state.search = elements.searchInput.value.trim();
+    state.industry = elements.industrySelect.value;
+    state.limit = Number(elements.limitSelect.value);
+    state.page = 1;
+    fetchCompanies();
   });
-});
 
-Promise.all([fetchCompanies(), fetchOperationsStatus()]);
+  elements.resetButton.addEventListener("click", () => {
+    resetFilters();
+    fetchCompanies();
+  });
+
+  elements.prevButton.addEventListener("click", () => {
+    if (state.page <= 1) {
+      return;
+    }
+    state.page -= 1;
+    fetchCompanies();
+  });
+
+  elements.nextButton.addEventListener("click", () => {
+    if (!state.hasNext) {
+      return;
+    }
+    state.page += 1;
+    fetchCompanies();
+  });
+}
+
+function bindOperationEvents() {
+  elements.collectButton.addEventListener("click", () => {
+    try {
+      const limit = readCollectLimit();
+      runOperation(
+        "/operations/collect",
+        elements.collectButton,
+        (data) => {
+          return `Collection finished: ${data.inserted} inserted, ${data.skipped} skipped from ${data.collected} collected records.`;
+        },
+        limit === null ? undefined : { limit }
+      );
+    } catch (error) {
+      setOperationsMessage(
+        error instanceof Error ? error.message : "Invalid collect limit.",
+        true,
+        false
+      );
+    }
+  });
+
+  elements.enrichButton.addEventListener("click", () => {
+    runOperation("/operations/enrich", elements.enrichButton, (data) => {
+      return `Enrichment finished: ${data.completed} completed, ${data.failed} failed out of ${data.processed} processed companies.`;
+    });
+  });
+}
+
+function init() {
+  bindOperationEvents();
+
+  if (isDetailPage) {
+    elements.listHero.classList.add("hidden");
+    elements.listView.classList.add("hidden");
+    elements.detailView.classList.remove("hidden");
+    fetchOperationsStatus();
+    fetchCompanyDetail(detailCompanyId);
+    return;
+  }
+
+  elements.listHero.classList.remove("hidden");
+  elements.detailView.classList.add("hidden");
+  bindListEvents();
+  Promise.all([fetchCompanies(), fetchOperationsStatus()]);
+}
+
+init();

@@ -66,3 +66,8 @@ def health() -> HealthResponse:
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/company/{company_id}", include_in_schema=False)
+def company_detail_page(company_id: int) -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")

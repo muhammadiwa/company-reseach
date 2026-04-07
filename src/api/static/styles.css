@@ -117,6 +117,26 @@ body {
   gap: 22px;
 }
 
+.detail-layout {
+  display: grid;
+  gap: 22px;
+}
+
+.detail-page-header {
+  background: linear-gradient(145deg, rgba(255, 251, 244, 0.94), rgba(255, 246, 238, 0.92));
+  border: 1px solid rgba(31, 45, 47, 0.08);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+}
+
+.detail-page-header h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.4vw, 3.2rem);
+  line-height: 0.98;
+}
+
 .toolbar-card,
 .operations-card,
 .results-card {
@@ -304,6 +324,16 @@ body {
   background: var(--surface-strong);
   border: 1px solid rgba(31, 45, 47, 0.08);
   box-shadow: 0 10px 24px rgba(41, 38, 31, 0.06);
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.company-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(41, 38, 31, 0.09);
+  border-color: rgba(212, 106, 74, 0.22);
 }
 
 .company-card-top {
@@ -392,6 +422,94 @@ body {
   font-weight: 600;
 }
 
+.detail-card {
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+}
+
+.detail-back-link {
+  display: inline-flex;
+  width: fit-content;
+  margin-bottom: 20px;
+  text-decoration: none;
+}
+
+.detail-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 22px;
+}
+
+.detail-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.5vw, 3.3rem);
+  line-height: 0.95;
+}
+
+.detail-pill-row {
+  justify-content: flex-end;
+}
+
+.detail-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.detail-section {
+  padding: 22px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-strong);
+  border: 1px solid rgba(31, 45, 47, 0.08);
+  box-shadow: 0 10px 24px rgba(41, 38, 31, 0.05);
+}
+
+.detail-copy {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.8;
+}
+
+.detail-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.detail-facts-stack {
+  grid-template-columns: 1fr;
+}
+
+.detail-facts div {
+  display: grid;
+  gap: 6px;
+}
+
+.detail-facts dt {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.detail-facts dd {
+  margin: 0;
+  line-height: 1.7;
+}
+
+.detail-link {
+  color: var(--accent-deep);
+  font-weight: 700;
+}
+
 .hidden {
   display: none;
 }
@@ -443,6 +561,7 @@ body {
   }
 
   .company-card-top,
+  .detail-hero,
   .pagination,
   .results-header,
   .operations-actions {
@@ -452,5 +571,9 @@ body {
 
   .pill-row {
     justify-content: flex-start;
+  }
+
+  .detail-facts {
+    grid-template-columns: 1fr;
   }
 }

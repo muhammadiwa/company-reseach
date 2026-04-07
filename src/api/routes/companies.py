@@ -38,7 +38,10 @@ def list_companies(
 
 
 @router.get("/{company_id}", response_model=CompanyDetailResponse)
-def get_company(company_id: int, service: CompanyService = Depends(get_company_service)) -> CompanyDetailResponse:
+def get_company(
+    company_id: int,
+    service: CompanyService = Depends(get_company_service),
+) -> CompanyDetailResponse:
     company = service.get_company(company_id)
     if company is None:
         raise HTTPException(

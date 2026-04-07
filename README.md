@@ -336,6 +336,14 @@ Example response:
 }
 ```
 
+### `GET /company/{id}`
+
+Serves the static frontend shell for the company detail page.
+
+This route is intentionally separate from `GET /companies/{id}` so that:
+- `/company/{id}` is used for browser navigation and the detail UI
+- `/companies/{id}` remains a JSON-only API endpoint for frontend data fetching
+
 ### `POST /operations/collect`
 
 Runs the collection workflow and stores newly discovered companies.
@@ -489,7 +497,7 @@ Coverage includes:
 Latest validated result:
 
 ```text
-44 passed
+48 passed
 ```
 
 ## Design Decisions
@@ -554,6 +562,8 @@ The UI provides:
 - industry filter
 - page-size selector
 - paginated company list
+- clickable company cards that navigate to a dedicated detail page
+- a company detail page at `/company/{id}`
 - loading, error, and empty states
 - operations panel for:
   - setting a custom collect limit
@@ -562,6 +572,11 @@ The UI provides:
   - viewing current dataset status
 
 This keeps deployment simple by avoiding a separate frontend runtime while still exposing an interactive interface for the workflow.
+
+The company detail page is designed as a profile view rather than a dataset overview:
+- a dedicated detail-page header replaces the list-page dataset hero
+- the page focuses on one company's basic info, raw description, and AI insights
+- frontend detail navigation is intentionally separated from the JSON API path to avoid HTML/JSON route collisions
 
 ## Notes
 
