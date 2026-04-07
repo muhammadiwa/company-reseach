@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from src.api.app import app
+from src.api.routes.companies import get_company_service
+from src.db.connection import create_db_engine, init_db
+from src.db.repository import CompanyCreate, CompanyRepository
+from src.services.company_service import CompanyService
+
+
+def build_test_client(tmp_path: Path) -> TestClient:
+    database_path = tmp_path / "api_test.db"
+    engine = create_db_engine(f"sqlite:///{database_path}")
+    init_db(engine)
+    repository = CompanyRepository(Session(engine))
+
+    repository.create(
+        CompanyCreate(
+            company_name="PlanGrid",
+            website="https://plangrid.com",
+            description="Construction productivity platform.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/plangrid",
+            industry="Construction Tech",
+            business_model="B2B SaaS",
+            summary="Provides construction productivity software for project teams.",
+            use_case="Construction teams use it to manage plans and field coordination.",
+            analysis_status="completed",
+        )
+    )
+    repository.create(
+        CompanyCreate(
+            company_name="Gusto",
+            website="https://gusto.com",
+            description="Payroll and HR platform.",
+            source_name="Y Combinator Companies API",
+            source_url="https://www.ycombinator.com/companies/gusto",
+            industry="HR Tech",
+            business_model="B2B SaaS",
+            summary="Provides payroll and HR software for businesses.",
+            use_case="Businesses use it to run payroll and benefits operations.",
+            analysis_status="completed",
+        )
+    )
+    repository.session.close()
+
+    def override_company_service() -> CompanyService:
+        session = Session(engine)
+        return CompanyService(CompanyRepository(session))
+
+    app.dependency_overrides[get_company_service] = override_company_service
+    return TestClient(app)
+
+
+def test_get_companies_returns_all_companies(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 2
+    assert set(payload[0].keys()) == {
+        "id",
+        "company_name",
+        "industry",
+        "business_model",
+        "summary",
+    }
+    assert payload[0]["company_name"] == "PlanGrid"
+    assert payload[0]["industry"] == "Construction Tech"
+    assert payload[1]["company_name"] == "Gusto"
+
+
+def test_get_company_returns_detail(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies/1")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["id"] == 1
+    assert payload["company_name"] == "PlanGrid"
+    assert payload["source_name"] == "Y Combinator Companies API"
+    assert payload["analysis_status"] == "completed"
+
+
+def test_get_company_returns_404_for_missing_id(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies/999")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Company with id 999 was not found"}
+
+
+def test_get_company_returns_422_for_invalid_id_type(tmp_path: Path) -> None:
+    client = build_test_client(tmp_path)
+
+    response = client.get("/companies/not-a-number")
+
+    assert response.status_code == 422
+    payload = response.json()
+    assert payload["detail"][0]["type"] == "int_parsing"

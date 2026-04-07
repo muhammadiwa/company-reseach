@@ -1,6 +1,12 @@
 from __future__ import annotations
 
+import json
+from io import BytesIO
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
+
 from src.ai.client import LLMClient
+from src.ai.client import OpenAIResponsesClient
 from src.ai.enrichment_service import CompanyAnalysisService
 
 
@@ -212,3 +218,67 @@ def test_analysis_service_surfaces_model_errors() -> None:
     assert result.status == "failed"
     assert result.analysis is None
     assert result.error == "model refused request"
+
+
+class RetryTestClient(OpenAIResponsesClient):
+    def __init__(self, outcomes: list[object]) -> None:
+        super().__init__(api_key="test-key", model="test-model", max_retries=len(outcomes), retry_delay_seconds=0)
+        self.outcomes = outcomes
+
+    def _request_with_retry(self, request: Request) -> dict[str, object]:
+        return super()._request_with_retry(request)
+
+    def _perform_single_request(self, request: Request) -> dict[str, object]:
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+def test_openai_client_retries_transient_network_errors() -> None:
+    client = RetryTestClient(
+        outcomes=[
+            URLError("temporary network issue"),
+            {
+                "output_text": json.dumps(
+                    {
+                        "industry": "Developer Tools",
+                        "business_model": "B2B SaaS",
+                        "summary": "Provides developer tooling for software teams.",
+                        "use_case": "Software teams use it to improve engineering workflows.",
+                    }
+                )
+            },
+        ]
+    )
+
+    result = client.generate_structured_output(
+        system_prompt="system",
+        user_input="user",
+        schema_name="schema",
+        schema={},
+    )
+
+    assert result["business_model"] == "B2B SaaS"
+
+
+def test_openai_client_stops_on_non_retryable_http_error() -> None:
+    error = HTTPError(
+        url="https://api.openai.com/v1/responses",
+        code=400,
+        msg="Bad Request",
+        hdrs=None,
+        fp=BytesIO(b'{"error":"bad request"}'),
+    )
+    client = RetryTestClient(outcomes=[error])
+
+    try:
+        client.generate_structured_output(
+            system_prompt="system",
+            user_input="user",
+            schema_name="schema",
+            schema={},
+        )
+        assert False, "expected RuntimeError"
+    except RuntimeError as exc:
+        assert "OpenAI API request failed" in str(exc)
